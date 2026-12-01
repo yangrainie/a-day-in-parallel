@@ -26,6 +26,7 @@ interface ModeSelectScreenProps {
   onSelectModeChange: (mode: GameModeId) => void;
   onToggleSfx: () => void;
   onOpenCharacterCustomization: () => void;
+  onEnterTownMap: () => void;
   onBackToHome: () => void;
   onReplayPrologue: () => void;
 }
@@ -40,10 +41,10 @@ export function ModeSelectScreen({
   onSelectModeChange,
   onToggleSfx,
   onOpenCharacterCustomization,
+  onEnterTownMap,
   onBackToHome,
   onReplayPrologue,
 }: ModeSelectScreenProps) {
-  const [confirmedMode, setConfirmedMode] = useState<GameModeId | null>(null);
   const [imgError, setImgError] = useState(false);
 
   const activeModeObj =
@@ -53,7 +54,6 @@ export function ModeSelectScreen({
     if (modeId !== selectedMode) {
       retroAudio.playHover();
       onSelectModeChange(modeId);
-      setConfirmedMode(null);
     }
   };
 
@@ -63,8 +63,8 @@ export function ModeSelectScreen({
       onOpenCharacterCustomization();
       return;
     }
-    retroAudio.playConfirm();
-    setConfirmedMode(selectedMode);
+    retroAudio.playStationChime();
+    onEnterTownMap();
   };
 
   // Keyboard horizontal navigation across modes
@@ -76,14 +76,12 @@ export function ModeSelectScreen({
         const next = GAME_MODES[(idx + 1) % GAME_MODES.length];
         retroAudio.playHover();
         onSelectModeChange(next.id);
-        setConfirmedMode(null);
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
         event.preventDefault();
         const prev =
           GAME_MODES[(idx - 1 + GAME_MODES.length) % GAME_MODES.length];
         retroAudio.playHover();
         onSelectModeChange(prev.id);
-        setConfirmedMode(null);
       } else if (event.key === 'Escape') {
         event.preventDefault();
         retroAudio.playCancel();
@@ -377,13 +375,9 @@ export function ModeSelectScreen({
                 <p className="text-xs sm:text-sm text-[#3B2B22]">
                   尚未建立角色：點擊右側按鈕將先前往角色設定介面。
                 </p>
-              ) : confirmedMode === activeModeObj.id ? (
-                <p className="text-xs sm:text-sm font-medium text-[#3E5138]">
-                  已由「{character.name}」鎖定「{activeModeObj.titleZh}」— 角色資料已同步保留供三種模式共用，完整玩法將於後續版本接續啟用。
-                </p>
               ) : (
                 <p className="text-xs sm:text-sm text-[#3B2B22]">
-                  角色「{character.name}」已就緒，可隨時切換上方模式或點擊確認鎖定。
+                  角色「{character.name}」已就緒，點擊右側按鈕即可進入 1996 年小鎮地圖探索五個地點。
                 </p>
               )}
             </div>
@@ -394,11 +388,7 @@ export function ModeSelectScreen({
               className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 border-2 border-[#3B2B22] bg-[#D97838] px-6 py-2 font-display text-xs sm:text-sm font-bold tracking-[0.07em] text-[#FBF7EE] shadow-[0_3px_0_0_#3B2B22] transition-all duration-150 hover:bg-[#E88F4F] active:translate-y-[2px] cursor-pointer whitespace-nowrap"
             >
               <span>
-                {!character
-                  ? 'CREATE CHARACTER'
-                  : confirmedMode === activeModeObj.id
-                  ? 'MODE READY'
-                  : 'CONFIRM MODE'}
+                {!character ? 'CREATE CHARACTER' : 'ENTER TOWN MAP'}
               </span>
               <ArrowRight className="h-4 w-4" />
             </button>

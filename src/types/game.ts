@@ -3,6 +3,8 @@ export enum GameScreen {
   PROLOGUE = 'PROLOGUE',
   MODE_SELECT = 'MODE_SELECT',
   CHARACTER_CUSTOMIZATION = 'CHARACTER_CUSTOMIZATION',
+  TOWN_MAP = 'TOWN_MAP',
+  LOCATION_SCENE = 'LOCATION_SCENE',
 }
 
 export type HomeModalType = 'none' | 'start' | 'howToPlay' | 'settings';
@@ -77,4 +79,39 @@ export interface CharacterProfile {
   outfit: OutfitId;
   shoes: ShoeId;
   accessories: AccessoryId[];
+}
+
+export type TownLocationId =
+  | 'trainStation'
+  | 'cafe'
+  | 'convenienceStore'
+  | 'recordShop'
+  | 'park';
+
+export interface LocationInspectPoint {
+  id: string;
+  label: string;
+  detail: string;
+}
+
+export interface TownLocation {
+  id: TownLocationId;
+  nameEn: string;
+  nameZh: string;
+  districtLabel: string;
+  tagline: string;
+  atmosphereDescription: string;
+  sceneImageSrc: string;
+  sceneImageAlt: string;
+  hitbox: {
+    left: number; // %
+    top: number; // %
+    width: number; // %
+    height: number; // %
+  };
+  pin: {
+    left: number; // %
+    top: number; // %
+  };
+  inspectPoints: LocationInspectPoint[];
 }
