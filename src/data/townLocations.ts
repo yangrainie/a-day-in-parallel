@@ -12,7 +12,8 @@ export const TOWN_LOCATIONS: TownLocation[] = [
     tagline: '老式橘白電車、木造月台與橄欖綠候車椅。',
     atmosphereDescription:
       '午後一點的陽光斜落在木造月台的屋簷上，老式地方線電車靜靜停靠在鐵軌旁。微風吹過懸掛的時刻表，遠處偶爾傳來平交道輕緩的節奏聲。',
-    sceneImageSrc: '/src/assets/images/loc_train_station_1996_1796124535761.jpg',
+    sceneImageSrc:
+      '/src/assets/images/train_station_platform_1996_1796125323350.jpg',
     sceneImageAlt:
       '1996 年日本地方小鎮電車站 16-bit 像素場景，包含橘白復古電車、木造月台、候車椅與時刻表',
     hitbox: {

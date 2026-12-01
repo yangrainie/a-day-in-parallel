@@ -21,6 +21,7 @@ import { ModeSelectScreen } from './components/ModeSelectScreen';
 import { CharacterCustomizationScreen } from './components/CharacterCustomizationScreen';
 import { TownMapScreen } from './components/TownMapScreen';
 import { LocationSceneScreen } from './components/LocationSceneScreen';
+import { TrainStationSceneScreen } from './components/TrainStationSceneScreen';
 import { InGameMenuModal } from './components/modals/InGameMenuModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 
@@ -79,17 +80,15 @@ export default function App() {
     [saveCharacter, returnAfterCharEdit]
   );
 
-  const handleSelectTownLocation = useCallback(
-    (locationId: TownLocationId) => {
-      if (currentLocationId !== null && currentLocationId !== locationId) {
-        setGameTimeMinutes((prev) => prev + 10);
-      }
-      setCurrentLocationId(locationId);
-      setInGameOverlay('none');
-      setCurrentScreen(GameScreen.LOCATION_SCENE);
-    },
-    [currentLocationId]
-  );
+  const handleSelectTownLocation = useCallback((locationId: TownLocationId) => {
+    setCurrentLocationId(locationId);
+    setInGameOverlay('none');
+    setCurrentScreen(GameScreen.LOCATION_SCENE);
+  }, []);
+
+  const handleAdvanceTime = useCallback((deltaMinutes: number) => {
+    setGameTimeMinutes((prev) => prev + deltaMinutes);
+  }, []);
 
   const renderInGameOverlays = (currentActiveScreen: GameScreen) => (
     <>
@@ -191,6 +190,22 @@ export default function App() {
   }
 
   if (currentScreen === GameScreen.LOCATION_SCENE && activeLocation) {
+    if (activeLocation.id === 'trainStation') {
+      return (
+        <>
+          <TrainStationSceneScreen
+            character={activeCharacter}
+            gameTimeMinutes={gameTimeMinutes}
+            settings={settings}
+            onAdvanceTime={handleAdvanceTime}
+            onBackToMap={() => setCurrentScreen(GameScreen.TOWN_MAP)}
+            onOpenMenu={() => setInGameOverlay('menu')}
+          />
+          {renderInGameOverlays(GameScreen.LOCATION_SCENE)}
+        </>
+      );
+    }
+
     return (
       <>
         <LocationSceneScreen
