@@ -1,0 +1,6 @@
+{
+  "name": "A Day in Parallel",
+  "description": "1996 年日系復古小鎮 16-bit 互動式網頁遊戲 — One Town, Two Lives, Endless Possibilities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
