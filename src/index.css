@@ -320,6 +320,16 @@
   }
 }
 
+@keyframes characterIdleBob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
 .animate-prologue-tracks {
   animation: prologueTracksMotion 9s ease-in-out infinite alternate;
 }
@@ -354,6 +364,10 @@
 
 .animate-caret-blink {
   animation: caretBlink 0.9s steps(2, end) infinite;
+}
+
+.animate-character-idle {
+  animation: characterIdleBob 2.6s ease-in-out infinite;
 }
 
 /* Custom retro range slider for settings */
@@ -402,7 +416,8 @@ input[type="range"].retro-slider::-moz-range-thumb {
   .animate-prologue-panorama,
   .animate-door-left,
   .animate-door-right,
-  .animate-wind-streak {
+  .animate-wind-streak,
+  .animate-character-idle {
     animation: none !important;
   }
 }

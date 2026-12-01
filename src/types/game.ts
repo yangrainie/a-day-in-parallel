@@ -2,6 +2,7 @@ export enum GameScreen {
   HOME = 'HOME',
   PROLOGUE = 'PROLOGUE',
   MODE_SELECT = 'MODE_SELECT',
+  CHARACTER_CUSTOMIZATION = 'CHARACTER_CUSTOMIZATION',
 }
 
 export type HomeModalType = 'none' | 'start' | 'howToPlay' | 'settings';
@@ -43,4 +44,37 @@ export interface GameModeOption {
   summary: string;
   detailNote: string;
   statusLabel: string;
+}
+
+export type GenderPresentation = 'feminine' | 'masculine';
+
+export type HairstyleId =
+  | 'shortBob'
+  | 'longStraight'
+  | 'wavyMedium'
+  | 'sidePart'
+  | 'fluffyCurtain'
+  | 'ponytail';
+
+export type HairColorId =
+  | 'black'
+  | 'darkBrown'
+  | 'lightBrown'
+  | 'blonde'
+  | 'reddishBrown';
+
+export type OutfitId = 'academy' | 'casual' | 'indie' | 'street';
+
+export type ShoeId = 'loafers' | 'canvas' | 'boots' | 'trainers';
+
+export type AccessoryId = 'glasses' | 'hat' | 'hairpin' | 'bag';
+
+export interface CharacterProfile {
+  name: string;
+  genderPresentation: GenderPresentation;
+  hairstyle: HairstyleId;
+  hairColor: HairColorId;
+  outfit: OutfitId;
+  shoes: ShoeId;
+  accessories: AccessoryId[];
 }
