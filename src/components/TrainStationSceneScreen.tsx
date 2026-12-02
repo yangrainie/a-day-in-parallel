@@ -1,16 +1,27 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeft, Search } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, MessageSquare, Search } from 'lucide-react';
 import {
   STATION_HOTSPOTS,
+  STATION_NOTICES,
+  StationNotice,
   StationObjectId,
   TRAIN_STATION_PLATFORM_IMAGE_SRC,
   VendingDrink,
 } from '../data/trainStationData';
 import { formatGameTime } from '../data/townLocations';
-import { CharacterProfile, GameSettings } from '../types/game';
+import { END_GAME_TIME_MINUTES } from '../hooks/useGlobalGameTime';
+import {
+  CharacterProfile,
+  ExplorationActionType,
+  GameSettings,
+  NpcEmotion,
+  StationMasterStoryState,
+} from '../types/game';
 import { retroAudio } from '../utils/retroAudio';
 import { CharacterSprite } from './CharacterSprite';
+import { StationMasterSprite } from './StationMasterSprite';
 import { TownHudBar } from './TownHudBar';
+import { StationMasterChatModal } from './modals/StationMasterChatModal';
 import {
   AnalogStationClockSvg,
   StationObjectModal,
@@ -19,7 +30,30 @@ import {
 interface TrainStationSceneScreenProps {
   character: CharacterProfile;
   gameTimeMinutes: number;
+  isJourneyEnded: boolean;
   settings: GameSettings;
+  storyState: StationMasterStoryState;
+  hasDiaryEntry: boolean;
+  onUpdateStoryState: (next: StationMasterStoryState) => void;
+  onUnlockHiddenStory: () => boolean;
+  onRecordObjectInteraction: (params: {
+    targetId: string;
+    targetName: string;
+    action: string;
+    actionType: Extract<
+      ExplorationActionType,
+      'inspect_object' | 'read_notice' | 'rest' | 'purchase'
+    >;
+    details: string;
+    dedupePerVisit?: boolean;
+  }) => void;
+  onRecordNpcChatStart: () => void;
+  onRecordNpcDialogue: (entry: {
+    playerMessage: string;
+    npcReply: string;
+    emotion: NpcEmotion;
+  }) => void;
+  onOpenDiary: () => void;
   onAdvanceTime: (deltaMinutes: number) => void;
   onBackToMap: () => void;
   onOpenMenu: () => void;
@@ -28,16 +62,27 @@ interface TrainStationSceneScreenProps {
 export function TrainStationSceneScreen({
   character,
   gameTimeMinutes,
+  isJourneyEnded,
   settings,
+  storyState,
+  hasDiaryEntry,
+  onUpdateStoryState,
+  onUnlockHiddenStory,
+  onRecordObjectInteraction,
+  onRecordNpcChatStart,
+  onRecordNpcDialogue,
+  onOpenDiary,
   onAdvanceTime,
   onBackToMap,
   onOpenMenu,
 }: TrainStationSceneScreenProps) {
   const [hoveredObjectId, setHoveredObjectId] =
     useState<StationObjectId | null>(null);
+  const [isNpcHovered, setIsNpcHovered] = useState(false);
   const [activeObjectId, setActiveObjectId] = useState<StationObjectId | null>(
     null
   );
+  const [isChatOpen, setIsChatOpen] = useState(false);
   const [restCount, setRestCount] = useState(0);
   const [purchasedDrinkIds, setPurchasedDrinkIds] = useState<string[]>([]);
   const [lastActivityNote, setLastActivityNote] = useState<string | null>(null);
@@ -46,9 +91,49 @@ export function TrainStationSceneScreen({
   const hoveredHotspot =
     STATION_HOTSPOTS.find((h) => h.id === hoveredObjectId) ?? null;
 
-  // Keyboard shortcuts: 1-5 to interact with objects, Esc to return to map when no modal open
+  const handleOpenObject = useCallback(
+    (id: StationObjectId) => {
+      retroAudio.playConfirm();
+      setActiveObjectId(id);
+
+      // Record immediately only for observation/reading objects whose content is directly experienced.
+      // Bench rest and vending machine purchase are recorded only when actually performed!
+      if (id === 'timetable') {
+        onRecordObjectInteraction({
+          targetId: 'timetable',
+          targetName: '電車時刻表',
+          action: '查看電車時刻表',
+          actionType: 'inspect_object',
+          details: `查看電車時刻表，確認 ${formatGameTime(gameTimeMinutes)} 之後往市區與海濱方向的班次。`,
+          dedupePerVisit: true,
+        });
+      } else if (id === 'noticeBoard') {
+        const firstNotice = STATION_NOTICES[0];
+        onRecordObjectInteraction({
+          targetId: `notice-${firstNotice.id}`,
+          targetName: '車站公告欄',
+          action: '閱讀小鎮公告',
+          actionType: 'read_notice',
+          details: `在車站公告欄閱讀「${firstNotice.title}」（${firstNotice.issuer}）。`,
+          dedupePerVisit: true,
+        });
+      } else if (id === 'clock') {
+        onRecordObjectInteraction({
+          targetId: 'clock',
+          targetName: '月台時鐘',
+          action: '查看月台時鐘',
+          actionType: 'inspect_object',
+          details: `查看月台時鐘，當時時間為 ${formatGameTime(gameTimeMinutes)}。`,
+          dedupePerVisit: true,
+        });
+      }
+    },
+    [gameTimeMinutes, onRecordObjectInteraction]
+  );
+
+  // Keyboard shortcuts: 1-5 objects, 6 Station Master, Esc to return to map when no modal open
   useEffect(() => {
-    if (activeObjectId !== null) return;
+    if (activeObjectId !== null || isChatOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -57,30 +142,62 @@ export function TrainStationSceneScreen({
         onBackToMap();
         return;
       }
+      if (event.key === '6') {
+        retroAudio.playConfirm();
+        setIsChatOpen(true);
+        onRecordNpcChatStart();
+        return;
+      }
       const num = Number(event.key);
       if (num >= 1 && num <= STATION_HOTSPOTS.length) {
         const target = STATION_HOTSPOTS[num - 1];
         if (target) {
-          retroAudio.playConfirm();
-          setActiveObjectId(target.id);
+          handleOpenObject(target.id);
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeObjectId, onBackToMap]);
+  }, [
+    activeObjectId,
+    isChatOpen,
+    onBackToMap,
+    onRecordNpcChatStart,
+    handleOpenObject,
+  ]);
 
   const handleHoverEnter = (id: StationObjectId) => {
     if (hoveredObjectId !== id) {
       retroAudio.playHover();
       setHoveredObjectId(id);
+      setIsNpcHovered(false);
     }
   };
 
-  const handleOpenObject = (id: StationObjectId) => {
+  const handleNpcHoverEnter = () => {
+    if (!isNpcHovered) {
+      retroAudio.playHover();
+      setIsNpcHovered(true);
+      setHoveredObjectId(null);
+    }
+  };
+
+  const handleReadNotice = (notice: StationNotice) => {
+    onRecordObjectInteraction({
+      targetId: `notice-${notice.id}`,
+      targetName: '車站公告欄',
+      action: '閱讀小鎮公告',
+      actionType: 'read_notice',
+      details: `在車站公告欄閱讀了「${notice.title}」（${notice.issuer}）。`,
+      dedupePerVisit: true,
+    });
+  };
+
+  const handleOpenNpcChat = () => {
     retroAudio.playConfirm();
-    setActiveObjectId(id);
+    setIsChatOpen(true);
+    onRecordNpcChatStart();
   };
 
   const handleCloseObject = () => {
@@ -88,8 +205,22 @@ export function TrainStationSceneScreen({
     setActiveObjectId(null);
   };
 
-  const handleRestOnBench = () => {
-    const nextTime = formatGameTime(gameTimeMinutes + 15);
+  const isTimeLocked = isJourneyEnded || gameTimeMinutes >= END_GAME_TIME_MINUTES;
+
+  const handleRestOnBench = (_reflection: string) => {
+    if (isTimeLocked) {
+      setLastActivityNote('今日探索已結束，無法再進行會推進時間的互動。');
+      return;
+    }
+    const nextMinutes = Math.min(END_GAME_TIME_MINUTES, gameTimeMinutes + 15);
+    const nextTime = formatGameTime(nextMinutes);
+    onRecordObjectInteraction({
+      targetId: 'bench',
+      targetName: '候車椅',
+      action: '坐下休息 15 分鐘',
+      actionType: 'rest',
+      details: `在候車椅坐下休息 15 分鐘（至 ${nextTime}）。`,
+    });
     onAdvanceTime(15);
     setRestCount((c) => c + 1);
     setLastActivityNote(
@@ -98,7 +229,19 @@ export function TrainStationSceneScreen({
   };
 
   const handleBuyDrink = (drink: VendingDrink) => {
-    const nextTime = formatGameTime(gameTimeMinutes + 15);
+    if (isTimeLocked) {
+      setLastActivityNote('今日探索已結束，無法再進行會推進時間的互動。');
+      return;
+    }
+    const nextMinutes = Math.min(END_GAME_TIME_MINUTES, gameTimeMinutes + 15);
+    const nextTime = formatGameTime(nextMinutes);
+    onRecordObjectInteraction({
+      targetId: `vending-${drink.id}`,
+      targetName: '自動販賣機',
+      action: '購買飲料',
+      actionType: 'purchase',
+      details: `在自動販賣機購買「${drink.name}」（¥${drink.priceYen}・${drink.tempLabel}），消耗 15 分鐘至 ${nextTime}。`,
+    });
     onAdvanceTime(15);
     setPurchasedDrinkIds((prev) => [...prev, drink.id]);
     setLastActivityNote(
@@ -220,6 +363,78 @@ export function TrainStationSceneScreen({
             </div>
           </div>
 
+          {/* ==================== CLICKABLE NPC: STATION MASTER (UNOBSTRUCTED PLATFORM WALKWAY) ==================== */}
+          <button
+            type="button"
+            aria-label="與車站管理員（Station Master）自由對話"
+            onMouseEnter={handleNpcHoverEnter}
+            onMouseLeave={() => setIsNpcHovered(false)}
+            onFocus={handleNpcHoverEnter}
+            onBlur={() => setIsNpcHovered(false)}
+            onClick={handleOpenNpcChat}
+            className="group absolute left-[34.5%] bottom-[11.5%] z-25 flex flex-col items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FBF7EE]"
+          >
+            {/* Hover Tooltip Nameplate */}
+            <div
+              className={`pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 whitespace-nowrap transition-all duration-150 ${
+                isNpcHovered
+                  ? 'opacity-100 translate-y-0'
+                  : 'opacity-0 translate-y-1'
+              }`}
+            >
+              <div className="border-2 border-[#3B2B22] bg-[#F5EFE2] px-3 py-1.5 text-center shadow-[0_3px_0_0_#3B2B22,0_8px_18px_rgba(43,32,26,0.45)]">
+                <p className="text-xs font-bold text-[#3B2B22]">
+                  車站管理員
+                  <span className="ml-1.5 font-display text-[10px] text-[#6B4E3D]">
+                    Station Master
+                  </span>
+                </p>
+                <p className="font-mono text-[10px] font-medium text-[#556B4E]">
+                  點擊自由對話（不消耗時間）
+                </p>
+              </div>
+            </div>
+
+            {/* Subtle 16-bit Chat Indicator */}
+            <div
+              className={`mb-1 flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center border-2 border-[#3B2B22] transition-all duration-150 shadow-[0_2px_0_0_rgba(59,43,34,0.7)] ${
+                isNpcHovered
+                  ? 'bg-[#D97838] text-[#FBF7EE] -translate-y-1'
+                  : 'bg-[#F5EFE2]/95 text-[#556B4E]'
+              } ${!settings.reducedMotion && !isNpcHovered ? 'animate-character-idle' : ''}`}
+            >
+              <MessageSquare className="h-3 w-3 stroke-[2.5]" />
+            </div>
+
+            {/* Station Master Standing 16-bit Pixel Sprite */}
+            <div
+              className={`transition-transform duration-150 ${
+                isNpcHovered
+                  ? '-translate-y-1 drop-shadow-[0_8px_0_rgba(43,32,26,0.5)]'
+                  : 'drop-shadow-[0_6px_0_rgba(43,32,26,0.42)]'
+              } ${!settings.reducedMotion ? 'animate-character-idle' : ''}`}
+            >
+              <StationMasterSprite
+                emotion={isNpcHovered ? 'Happy' : 'Calm'}
+                framing="full"
+                className="h-[126px] w-[84px] sm:h-[174px] sm:w-[116px] lg:h-[210px] lg:w-[140px]"
+              />
+            </div>
+
+            {/* NPC Nameplate */}
+            <div
+              className={`-mt-1 border-2 border-[#3B2B22] px-2 py-0.5 shadow-[0_3px_0_0_rgba(59,43,34,0.75)] transition-colors ${
+                isNpcHovered
+                  ? 'bg-[#556B4E] text-[#FBF7EE]'
+                  : 'bg-[#F5EFE2]/95 text-[#3B2B22]'
+              }`}
+            >
+              <p className="text-[10px] sm:text-[11px] font-bold tracking-wider whitespace-nowrap">
+                車站管理員
+              </p>
+            </div>
+          </button>
+
           {/* ==================== 5 CLICKABLE INTERACTIVE STATION OBJECTS ==================== */}
           {STATION_HOTSPOTS.map((spot) => {
             const isHovered = hoveredObjectId === spot.id;
@@ -317,7 +532,16 @@ export function TrainStationSceneScreen({
         <div className="mx-auto flex max-w-[1280px] flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           {/* Live Activity / Hover Description */}
           <p className="text-xs text-[#F5EFE2]/90 truncate">
-            {hoveredHotspot ? (
+            {isNpcHovered ? (
+              <>
+                <span className="font-bold text-[#E88F4F] mr-2">
+                  車站管理員
+                </span>
+                <span>
+                  駐守小鎮月台多年的親切站長，點擊可與他自由聊天（不消耗時間）
+                </span>
+              </>
+            ) : hoveredHotspot ? (
               <>
                 <span className="font-bold text-[#E88F4F] mr-2">
                   {hoveredHotspot.nameZh}
@@ -330,7 +554,7 @@ export function TrainStationSceneScreen({
               <span className="text-[#F5EFE2]">{lastActivityNote}</span>
             ) : (
               <span>
-                點擊月台上的時刻表、候車椅、自動販賣機、公告欄或時鐘進行互動。
+                點擊月台物件互動，或點擊「車站管理員」開啟自由對話。
               </span>
             )}
           </p>
@@ -364,6 +588,21 @@ export function TrainStationSceneScreen({
 
             <button
               type="button"
+              onMouseEnter={handleNpcHoverEnter}
+              onMouseLeave={() => setIsNpcHovered(false)}
+              onClick={handleOpenNpcChat}
+              className={`px-2.5 py-1.5 text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isNpcHovered
+                  ? 'border-[#FBF7EE] bg-[#556B4E] text-[#FBF7EE]'
+                  : 'border-[#556B4E] bg-[#364431] text-[#F5EFE2] hover:border-[#FBF7EE] hover:bg-[#556B4E]'
+              }`}
+            >
+              <span className="font-mono opacity-80 mr-1">6.</span>
+              <span>車站管理員</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 retroAudio.playCancel();
                 onBackToMap();
@@ -383,11 +622,31 @@ export function TrainStationSceneScreen({
           activeObject={activeObjectId}
           characterName={character.name}
           gameTimeMinutes={gameTimeMinutes}
+          isJourneyEnded={isJourneyEnded}
           restCount={restCount}
           purchasedDrinkIds={purchasedDrinkIds}
           onRestOnBench={handleRestOnBench}
           onBuyDrink={handleBuyDrink}
+          onReadNotice={handleReadNotice}
           onClose={handleCloseObject}
+        />
+      )}
+
+      {/* Station Master AI Free-Form Chat Modal (Unmounting clears transient session) */}
+      {isChatOpen && (
+        <StationMasterChatModal
+          playerName={character.name}
+          gameTime={formatGameTime(gameTimeMinutes)}
+          storyState={storyState}
+          hasDiaryEntry={hasDiaryEntry}
+          onUpdateStoryState={onUpdateStoryState}
+          onRecordNpcDialogue={onRecordNpcDialogue}
+          onUnlockHiddenStory={onUnlockHiddenStory}
+          onOpenDiary={() => {
+            setIsChatOpen(false);
+            onOpenDiary();
+          }}
+          onClose={() => setIsChatOpen(false)}
         />
       )}
     </div>

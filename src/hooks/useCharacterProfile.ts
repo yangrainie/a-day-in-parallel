@@ -34,6 +34,11 @@ const VALID_ACCESSORIES = new Set<AccessoryId>(
   ACCESSORY_OPTIONS.map((o) => o.id)
 );
 
+export function derivePlayerId(name: string): string {
+  const normalized = name.trim().toLowerCase() || '旅人';
+  return `player:${normalized}`;
+}
+
 function parseStoredCharacter(raw: string): CharacterProfile | null {
   try {
     const parsed = JSON.parse(raw) as Partial<CharacterProfile>;
@@ -70,8 +75,10 @@ function parseStoredCharacter(raw: string): CharacterProfile | null {
         )
       : [];
 
+    const trimmedName = parsed.name.trim();
     return {
-      name: parsed.name.trim(),
+      playerId: derivePlayerId(trimmedName),
+      name: trimmedName,
       genderPresentation: parsed.genderPresentation,
       hairstyle: parsed.hairstyle,
       hairColor: parsed.hairColor,
@@ -101,9 +108,11 @@ export function useCharacterProfile() {
   );
 
   const saveCharacter = useCallback((profile: CharacterProfile) => {
+    const trimmedName = profile.name.trim();
     const normalized: CharacterProfile = {
       ...profile,
-      name: profile.name.trim(),
+      playerId: derivePlayerId(trimmedName),
+      name: trimmedName,
       accessories: Array.from(new Set(profile.accessories)),
     };
     setCharacter(normalized);

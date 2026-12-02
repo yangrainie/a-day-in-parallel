@@ -1,17 +1,17 @@
 export function TitleHeader() {
   return (
     <header className="flex flex-col items-center text-center select-none">
-      {/* Unboxed retro temporal metadata line (Zero-Pill discipline) */}
+      {/* Unboxed retro temporal metadata line (fixed visual branding, not live game time) */}
       <p className="font-mono text-xs sm:text-[13px] tracking-[0.22em] text-[#F5EFE2]/95 tabular-nums retro-subtitle-shadow mb-3 sm:mb-4">
         <span>1996</span>
         <span className="mx-2.5 text-[#E88F4F]" aria-hidden="true">
           ·
         </span>
-        <span>LATE AFTERNOON</span>
+        <span>SUMMER AFTERNOON</span>
         <span className="mx-2.5 text-[#E88F4F]" aria-hidden="true">
           ·
         </span>
-        <span>15:40</span>
+        <span>PARALLEL TOWN</span>
       </p>
 
       {/* Main 16-bit Game Title */}
@@ -36,7 +36,7 @@ export function TitleHeader() {
 
       {/* Subtitle */}
       <p className="font-sans text-sm sm:text-base md:text-[1.0625rem] font-medium tracking-[0.08em] text-[#F5EFE2] retro-subtitle-shadow max-w-xl px-4">
-        One Town, Two Lives, Endless Possibilities.
+        One Town, Different Ways of Living.
       </p>
     </header>
   );

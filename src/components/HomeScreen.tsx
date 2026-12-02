@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { GameSettings, HomeModalType, MenuActionItem } from '../types/game';
+import { syncAudioEngines } from '../hooks/useGameSettings';
 import { retroAudio } from '../utils/retroAudio';
 import { TownBackdrop } from './TownBackdrop';
 import { TitleHeader } from './TitleHeader';
@@ -15,6 +16,7 @@ interface HomeScreenProps {
     value: GameSettings[K]
   ) => void;
   onResetSettings: () => void;
+  onClearAllRecords: () => void;
   onStartJourney: () => void;
 }
 
@@ -28,6 +30,7 @@ export function HomeScreen({
   settings,
   onUpdateSetting,
   onResetSettings,
+  onClearAllRecords,
   onStartJourney,
 }: HomeScreenProps) {
   const [focusedIndex, setFocusedIndex] = useState(0);
@@ -60,10 +63,10 @@ export function HomeScreen({
   }, []);
 
   const handleQuickMuteToggle = () => {
-    const next = !settings.sfxEnabled;
-    onUpdateSetting('sfxEnabled', next);
-    retroAudio.configure(next, settings.sfxVolume);
-    if (next) {
+    const nextMuted = !settings.muted;
+    onUpdateSetting('muted', nextMuted);
+    syncAudioEngines({ ...settings, muted: nextMuted });
+    if (!nextMuted && settings.sfxEnabled) {
       retroAudio.playToggle(true);
     }
   };
@@ -117,17 +120,17 @@ export function HomeScreen({
         <button
           type="button"
           onClick={handleQuickMuteToggle}
-          aria-label={settings.sfxEnabled ? '關閉按鍵音效' : '開啟按鍵音效'}
-          title={settings.sfxEnabled ? '音效開啟' : '音效靜音'}
+          aria-label={settings.muted ? '取消靜音' : '全域靜音'}
+          title={settings.muted ? '已靜音' : '聲音開啟'}
           className="inline-flex min-h-[40px] items-center gap-2 border-2 border-[#3B2B22] bg-[#F5EFE2]/90 px-3 py-1.5 text-xs font-medium text-[#3B2B22] shadow-[0_2px_0_0_rgba(59,43,34,0.65)] transition-all duration-150 hover:bg-[#E6D6BE] active:translate-y-[1px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97838] cursor-pointer whitespace-nowrap"
         >
-          {settings.sfxEnabled ? (
+          {!settings.muted ? (
             <Volume2 className="h-4 w-4 text-[#556B4E]" />
           ) : (
             <VolumeX className="h-4 w-4 text-[#A8896C]" />
           )}
           <span className="font-display text-[11px] tracking-wider">
-            {settings.sfxEnabled ? 'SFX ON' : 'SFX OFF'}
+            {!settings.muted ? 'SOUND ON' : 'MUTED'}
           </span>
         </button>
       </div>
@@ -165,6 +168,7 @@ export function HomeScreen({
           settings={settings}
           onUpdateSetting={onUpdateSetting}
           onReset={onResetSettings}
+          onClearAllRecords={onClearAllRecords}
           onClose={handleCloseModal}
         />
       )}

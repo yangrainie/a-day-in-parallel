@@ -62,17 +62,17 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
         {activeTab === 'concept' && (
           <div className="space-y-4 text-sm sm:text-[15px] leading-relaxed text-[#3B2B22]">
             <p className="font-medium text-[#556B4E]">
-              一座 1996 年的日系鐵道小鎮，兩段彼此牽動的平行日常。
+              一座 1996 年的日系鐵道小鎮，一段沒有既定行程的自由探索午後。
             </p>
             <p>
-              在 <strong>A Day in Parallel</strong> 中，時間停留在 1996 年夏末的靜謐午後。電車準點經過平交道，轉角咖啡廳飄出暖香，看似平凡的街道隱藏著兩條截然不同的人生路線。
+              在 <strong>A Day in Parallel</strong> 中，你可以自由穿梭電車站、咖啡廳、便利商店、黑膠唱片行與公園，隨心決定每個當下要如何度過：
             </p>
             <div className="border-t border-[#A8896C]/35 pt-4 space-y-2.5 text-[13px] sm:text-sm text-[#6B4E3D]">
               <p>
-                <strong className="text-[#3B2B22]">01. 雙重日常視角</strong> — 相同地點、相同時間點，不同身分將觸發迥異的遇見與對話。
+                <strong className="text-[#3B2B22]">01. 獨處時光</strong> — 觀察小鎮風景、停下腳步休息、探索環境物件，靜靜享受自己的步調。
               </p>
               <p>
-                <strong className="text-[#3B2B22]">02. 微妙的蝴蝶效應</strong> — 在其中一條線留下的選擇，可能悄悄改變另一條線的小鎮光景。
+                <strong className="text-[#3B2B22]">02. 社交交流</strong> — 與小鎮居民自由聊天、傾聽日常記憶與隱藏故事，發掘意料之外的風景。
               </p>
             </div>
           </div>
@@ -115,14 +115,14 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
         {activeTab === 'rhythm' && (
           <div className="space-y-4 text-sm sm:text-[15px] leading-relaxed text-[#3B2B22]">
             <p>
-              這是一款以氛圍與敘事選擇為核心的慢節奏互動體驗，沒有緊迫的倒數壓力。
+              這是一款以氛圍與自由選擇為核心的慢節奏互動體驗，沒有既定路線或單一標準答案。
             </p>
             <div className="space-y-3 text-[13px] sm:text-sm text-[#6B4E3D]">
               <p>
-                <strong className="text-[#3B2B22]">午後光影流轉</strong> — 從 15:40 的金黃斜陽到傍晚微光，小鎮商店與月台人潮將隨時間推進變化。
+                <strong className="text-[#3B2B22]">13:00 — 17:30 午後旅程</strong> — 旅程從 13:00 展開、於 17:30 傍晚畫下句點。在場景中休息或消費會推進時間，與居民聊天則可自在停駐。
               </p>
               <p>
-                <strong className="text-[#3B2B22]">自由探索與紀錄</strong> — 在後續章節中，你可以走訪電車站、商店街與咖啡廳，蒐集屬於 1996 年的片段記憶。
+                <strong className="text-[#3B2B22]">自由探索與紀錄</strong> — 你走訪的地點、觀察的物件與傾聽的故事都會被留存下來，構成專屬於這一天的 1996 年小鎮記憶。
               </p>
             </div>
           </div>

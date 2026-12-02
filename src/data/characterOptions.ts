@@ -21,8 +21,8 @@ export interface HairColorMeta extends OptionMeta<HairColorId> {
 }
 
 export const GENDER_OPTIONS: OptionMeta<GenderPresentation>[] = [
-  { id: 'feminine', label: 'Feminine', sublabel: '柔和輪廓' },
-  { id: 'masculine', label: 'Masculine', sublabel: '俐落輪廓' },
+  { id: 'masculine', label: 'Male', sublabel: '俐落輪廓' },
+  { id: 'feminine', label: 'Female', sublabel: '柔和輪廓' },
 ];
 
 export const HAIRSTYLE_OPTIONS: OptionMeta<HairstyleId>[] = [

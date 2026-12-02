@@ -25,9 +25,10 @@ import { CharacterSprite } from './CharacterSprite';
 interface CharacterCustomizationScreenProps {
   initialCharacter: CharacterProfile | null;
   settings: GameSettings;
+  backLabel?: string;
   onToggleSfx: () => void;
   onConfirmCharacter: (profile: CharacterProfile) => void;
-  onBackToModeSelect: () => void;
+  onBack: () => void;
   onBackToHome: () => void;
 }
 
@@ -37,9 +38,10 @@ const BACKDROP_SRC =
 export function CharacterCustomizationScreen({
   initialCharacter,
   settings,
+  backLabel = '返回序章',
   onToggleSfx,
   onConfirmCharacter,
-  onBackToModeSelect,
+  onBack,
   onBackToHome,
 }: CharacterCustomizationScreenProps) {
   const [draft, setDraft] = useState<CharacterProfile>(() =>
@@ -61,18 +63,18 @@ export function CharacterCustomizationScreen({
 
   const isEditing = initialCharacter !== null;
 
-  // Escape key returns to Mode Select cleanly
+  // Escape key returns to previous screen cleanly
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         retroAudio.playCancel();
-        onBackToModeSelect();
+        onBack();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onBackToModeSelect]);
+  }, [onBack]);
 
   const updateField = <K extends keyof CharacterProfile>(
     key: K,
@@ -193,11 +195,11 @@ export function CharacterCustomizationScreen({
             type="button"
             onClick={() => {
               retroAudio.playCancel();
-              onBackToModeSelect();
+              onBack();
             }}
             className="hover:text-[#E88F4F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            返回模式選擇
+            {backLabel}
           </button>
           <button
             type="button"
@@ -245,7 +247,7 @@ export function CharacterCustomizationScreen({
               </h1>
             </div>
             <p className="text-xs sm:text-[13px] text-[#F5EFE2]/85 retro-subtitle-shadow">
-              完成後將套用於全部三種遊戲模式，日後隨時可回來修改外觀。
+              確認角色後將直接進入小鎮地圖自由探索，日後隨時可從選單回來修改外觀。
             </p>
           </div>
 
@@ -723,12 +725,12 @@ export function CharacterCustomizationScreen({
                   type="button"
                   onClick={() => {
                     retroAudio.playCancel();
-                    onBackToModeSelect();
+                    onBack();
                   }}
                   className="inline-flex min-h-[44px] items-center gap-2 border-2 border-[#3B2B22] bg-[#E6D6BE] px-4 py-2 text-xs sm:text-sm font-medium text-[#3B2B22] transition-all duration-150 hover:bg-[#D5C0A2] active:translate-y-[1px] whitespace-nowrap cursor-pointer"
                 >
                   <ArrowLeft className="h-4 w-4" />
-                  <span>返回</span>
+                  <span>{backLabel}</span>
                 </button>
 
                 <button
@@ -751,7 +753,7 @@ export function CharacterCustomizationScreen({
           © 1996 A DAY IN PARALLEL
         </p>
         <p className="hidden sm:block font-mono tracking-[0.08em] text-[#F5EFE2]/75">
-          ESC BACK TO MODES
+          ESC BACK
         </p>
       </footer>
     </div>

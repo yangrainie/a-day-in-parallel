@@ -10,11 +10,15 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { PROLOGUE_SCENES } from '../data/prologueScenes';
+import { formatGameTime } from '../data/townLocations';
 import { GameSettings, PrologueMotionStyle } from '../types/game';
 import { retroAudio } from '../utils/retroAudio';
 
 interface PrologueScreenProps {
   settings: GameSettings;
+  gameTimeMinutes: number;
+  initialSceneIndex?: number;
+  onReachSceneIndex: (targetIndex: number) => void;
   onToggleSfx: () => void;
   onComplete: () => void;
   onBackToHome: () => void;
@@ -39,11 +43,16 @@ function getMotionClass(
 
 export function PrologueScreen({
   settings,
+  gameTimeMinutes,
+  initialSceneIndex = 0,
+  onReachSceneIndex,
   onToggleSfx,
   onComplete,
   onBackToHome,
 }: PrologueScreenProps) {
-  const [sceneIndex, setSceneIndex] = useState(0);
+  const [sceneIndex, setSceneIndex] = useState(() =>
+    Math.max(0, Math.min(PROLOGUE_SCENES.length - 1, initialSceneIndex))
+  );
   const [displayedChars, setDisplayedChars] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
   const [autoProgress, setAutoProgress] = useState(0);
@@ -53,8 +62,21 @@ export function PrologueScreen({
   const currentScene = PROLOGUE_SCENES[sceneIndex];
   const isLastScene = sceneIndex === PROLOGUE_SCENES.length - 1;
   const isTypingComplete = displayedChars >= currentScene.caption.length;
+  const formattedGlobalTime = `1996 · ${formatGameTime(gameTimeMinutes)}`;
 
   const autoStartRef = useRef<number>(0);
+
+  const goToSceneIndex = useCallback(
+    (targetIndex: number) => {
+      const clamped = Math.max(
+        0,
+        Math.min(PROLOGUE_SCENES.length - 1, targetIndex)
+      );
+      setSceneIndex(clamped);
+      onReachSceneIndex(clamped);
+    },
+    [onReachSceneIndex]
+  );
 
   // Trigger subtle door-slide reveal key whenever entering Scene 3
   useEffect(() => {
@@ -106,9 +128,7 @@ export function PrologueScreen({
       setAutoProgress(ratio);
 
       if (ratio >= 1) {
-        setSceneIndex((prev) =>
-          Math.min(prev + 1, PROLOGUE_SCENES.length - 1)
-        );
+        goToSceneIndex(sceneIndex + 1);
       } else {
         rafId = requestAnimationFrame(tick);
       }
@@ -116,7 +136,14 @@ export function PrologueScreen({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [autoPlay, isTypingComplete, isLastScene, currentScene.autoAdvanceMs]);
+  }, [
+    autoPlay,
+    isTypingComplete,
+    isLastScene,
+    currentScene.autoAdvanceMs,
+    sceneIndex,
+    goToSceneIndex,
+  ]);
 
   const handleAdvance = useCallback(() => {
     if (!isTypingComplete) {
@@ -127,24 +154,32 @@ export function PrologueScreen({
 
     if (!isLastScene) {
       retroAudio.playAdvance();
-      setSceneIndex((prev) => prev + 1);
+      goToSceneIndex(sceneIndex + 1);
     }
-  }, [isTypingComplete, currentScene.caption.length, isLastScene]);
+  }, [
+    isTypingComplete,
+    currentScene.caption.length,
+    isLastScene,
+    sceneIndex,
+    goToSceneIndex,
+  ]);
 
   const handlePrevScene = useCallback(() => {
     if (sceneIndex <= 0) return;
     retroAudio.playCancel();
+    // Moving back does NOT subtract or add game time
     setSceneIndex((prev) => Math.max(0, prev - 1));
   }, [sceneIndex]);
 
   const handleJumpToScene = (targetIndex: number) => {
     if (targetIndex === sceneIndex) return;
     retroAudio.playHover();
-    setSceneIndex(targetIndex);
+    goToSceneIndex(targetIndex);
   };
 
   const handleReplay = () => {
     retroAudio.playConfirm();
+    // Replaying scenes does NOT subtract or re-add previously counted time
     setSceneIndex(0);
   };
 
@@ -361,7 +396,7 @@ export function PrologueScreen({
           <span className="text-[#E88F4F]" aria-hidden="true">
             ·
           </span>
-          <span>{currentScene.timeLabel}</span>
+          <span>{formattedGlobalTime}</span>
           <span className="text-[#E88F4F]" aria-hidden="true">
             ·
           </span>
@@ -468,7 +503,7 @@ export function PrologueScreen({
                 </span>
               </p>
               <span className="font-mono text-xs text-[#6B4E3D]/85 tabular-nums">
-                {currentScene.timeLabel}
+                {formattedGlobalTime}
               </span>
             </div>
 

@@ -3,12 +3,14 @@ import { Check, Clock, Coffee, Sparkles } from 'lucide-react';
 import {
   BENCH_REST_REFLECTIONS,
   STATION_NOTICES,
+  StationNotice,
   StationObjectId,
   TRAIN_SCHEDULES,
   VENDING_DRINKS,
   VendingDrink,
 } from '../../data/trainStationData';
 import { formatGameTime } from '../../data/townLocations';
+import { END_GAME_TIME_MINUTES } from '../../hooks/useGlobalGameTime';
 import { retroAudio } from '../../utils/retroAudio';
 import { RetroModal } from '../RetroModal';
 
@@ -16,10 +18,12 @@ interface StationObjectModalProps {
   activeObject: StationObjectId;
   characterName: string;
   gameTimeMinutes: number;
+  isJourneyEnded?: boolean;
   restCount: number;
   purchasedDrinkIds: string[];
-  onRestOnBench: () => void;
+  onRestOnBench: (reflection: string) => void;
   onBuyDrink: (drink: VendingDrink) => void;
+  onReadNotice?: (notice: StationNotice) => void;
   onClose: () => void;
 }
 
@@ -165,12 +169,15 @@ export function StationObjectModal({
   activeObject,
   characterName,
   gameTimeMinutes,
+  isJourneyEnded = false,
   restCount,
   purchasedDrinkIds,
   onRestOnBench,
   onBuyDrink,
+  onReadNotice,
   onClose,
 }: StationObjectModalProps) {
+  const isTimeLocked = isJourneyEnded || gameTimeMinutes >= END_GAME_TIME_MINUTES;
   // Local state per modal interaction
   const [direction, setDirection] = useState<'north' | 'south'>('north');
   const [justRestedInfo, setJustRestedInfo] = useState<{
@@ -318,12 +325,13 @@ export function StationObjectModal({
   // ==================== 2. WAITING BENCH ====================
   if (activeObject === 'bench') {
     const handleConfirmRest = () => {
+      if (isTimeLocked) return;
       const beforeTime = formatGameTime(gameTimeMinutes);
-      const afterTime = formatGameTime(gameTimeMinutes + 15);
+      const afterTime = formatGameTime(Math.min(END_GAME_TIME_MINUTES, gameTimeMinutes + 15));
       const reflection =
         BENCH_REST_REFLECTIONS[restCount % BENCH_REST_REFLECTIONS.length];
       retroAudio.playStationChime();
-      onRestOnBench();
+      onRestOnBench(reflection);
       setJustRestedInfo({ beforeTime, afterTime, reflection });
     };
 
@@ -356,10 +364,12 @@ export function StationObjectModal({
                 漆著橄欖綠漆面的木質候車椅靜靜擺在月台屋簷下，一半浸在陽光裡、一半落在陰涼處。
               </p>
               <div className="border-y border-[#A8896C]/45 py-3 flex items-center justify-between gap-4 text-xs sm:text-sm">
-                <span className="text-[#6B4E3D]">坐下休息將消耗時間</span>
+                <span className="text-[#6B4E3D]">
+                  {isTimeLocked ? '今日探索已結束，無法再推進時間' : '坐下休息將消耗時間'}
+                </span>
                 <span className="font-mono font-bold text-[#B55B24] tabular-nums">
                   {formatGameTime(gameTimeMinutes)} →{' '}
-                  {formatGameTime(gameTimeMinutes + 15)}（+15 分鐘）
+                  {formatGameTime(Math.min(END_GAME_TIME_MINUTES, gameTimeMinutes + 15))}（+15 分鐘）
                 </span>
               </div>
             </>
@@ -375,11 +385,22 @@ export function StationObjectModal({
             </button>
             <button
               type="button"
+              disabled={isTimeLocked}
               onClick={handleConfirmRest}
-              className="inline-flex min-h-[42px] items-center gap-2 border-2 border-[#3B2B22] bg-[#D97838] px-5 py-2 font-display text-xs font-bold tracking-[0.06em] text-[#FBF7EE] shadow-[0_3px_0_0_#3B2B22] hover:bg-[#E88F4F] active:translate-y-[2px] cursor-pointer whitespace-nowrap"
+              className={`inline-flex min-h-[42px] items-center gap-2 border-2 border-[#3B2B22] px-5 py-2 font-display text-xs font-bold tracking-[0.06em] whitespace-nowrap ${
+                isTimeLocked
+                  ? 'bg-[#A8896C] text-[#F5EFE2]/80 cursor-not-allowed opacity-70'
+                  : 'bg-[#D97838] text-[#FBF7EE] shadow-[0_3px_0_0_#3B2B22] hover:bg-[#E88F4F] active:translate-y-[2px] cursor-pointer'
+              }`}
             >
               <Sparkles className="h-4 w-4" />
-              <span>{justRestedInfo ? '再休息 15 分鐘' : '坐下休息 15 分鐘'}</span>
+              <span>
+                {isTimeLocked
+                  ? '今日探索已結束'
+                  : justRestedInfo
+                  ? '再休息 15 分鐘'
+                  : '坐下休息 15 分鐘'}
+              </span>
             </button>
           </div>
         </div>
@@ -393,8 +414,9 @@ export function StationObjectModal({
       VENDING_DRINKS.find((d) => d.id === selectedDrinkId) ?? VENDING_DRINKS[0];
 
     const handlePurchase = () => {
+      if (isTimeLocked) return;
       const beforeTime = formatGameTime(gameTimeMinutes);
-      const afterTime = formatGameTime(gameTimeMinutes + 15);
+      const afterTime = formatGameTime(Math.min(END_GAME_TIME_MINUTES, gameTimeMinutes + 15));
       retroAudio.playStationChime();
       onBuyDrink(selectedDrink);
       setJustPurchasedInfo({
@@ -485,8 +507,11 @@ export function StationObjectModal({
                 {selectedDrink.description}
               </p>
               <p className="font-mono text-xs text-[#B55B24] tabular-nums">
-                預計時間變化：{formatGameTime(gameTimeMinutes)} →{' '}
-                {formatGameTime(gameTimeMinutes + 15)}（消耗 15 分鐘）
+                {isTimeLocked
+                  ? '今日探索已結束，無法再進行會推進時間的購買互動。'
+                  : `預計時間變化：${formatGameTime(gameTimeMinutes)} → ${formatGameTime(
+                      Math.min(END_GAME_TIME_MINUTES, gameTimeMinutes + 15)
+                    )}（消耗 15 分鐘）`}
               </p>
             </div>
           )}
@@ -502,11 +527,20 @@ export function StationObjectModal({
             </button>
             <button
               type="button"
+              disabled={isTimeLocked}
               onClick={handlePurchase}
-              className="inline-flex min-h-[42px] items-center gap-2 border-2 border-[#3B2B22] bg-[#D97838] px-5 py-2 font-display text-xs font-bold tracking-[0.05em] text-[#FBF7EE] shadow-[0_3px_0_0_#3B2B22] hover:bg-[#E88F4F] active:translate-y-[2px] cursor-pointer whitespace-nowrap"
+              className={`inline-flex min-h-[42px] items-center gap-2 border-2 border-[#3B2B22] px-5 py-2 font-display text-xs font-bold tracking-[0.05em] whitespace-nowrap ${
+                isTimeLocked
+                  ? 'bg-[#A8896C] text-[#F5EFE2]/80 cursor-not-allowed opacity-70'
+                  : 'bg-[#D97838] text-[#FBF7EE] shadow-[0_3px_0_0_#3B2B22] hover:bg-[#E88F4F] active:translate-y-[2px] cursor-pointer'
+              }`}
             >
               <Coffee className="h-4 w-4" />
-              <span>購買飲料（¥{selectedDrink.priceYen} · +15m）</span>
+              <span>
+                {isTimeLocked
+                  ? '今日探索已結束'
+                  : `購買飲料（¥${selectedDrink.priceYen} · +15m）`}
+              </span>
             </button>
           </div>
         </div>
@@ -544,6 +578,7 @@ export function StationObjectModal({
                   onClick={() => {
                     retroAudio.playHover();
                     setSelectedNoticeId(notice.id);
+                    onReadNotice?.(notice);
                   }}
                   className={`px-3 py-1.5 text-xs font-medium border-2 transition-colors whitespace-nowrap cursor-pointer ${
                     isSelected

@@ -1,5 +1,8 @@
 import {
+  BookOpen,
   Compass,
+  Feather,
+  Flag,
   Home,
   PencilLine,
   Play,
@@ -10,39 +13,47 @@ import {
   getOptionLabel,
   OUTFIT_OPTIONS,
 } from '../../data/characterOptions';
-import { GAME_MODES } from '../../data/prologueScenes';
 import { formatGameTime } from '../../data/townLocations';
-import { CharacterProfile, GameModeId } from '../../types/game';
+import { CharacterProfile } from '../../types/game';
 import { retroAudio } from '../../utils/retroAudio';
 import { CharacterSprite } from '../CharacterSprite';
 import { RetroModal } from '../RetroModal';
 
 interface InGameMenuModalProps {
   character: CharacterProfile;
-  selectedMode: GameModeId;
   locationLabel: string;
   gameTimeMinutes: number;
+  diaryCount: number;
+  aiDiaryCount: number;
+  explorationCount: number;
+  journeyStatus: 'active' | 'ended';
   onClose: () => void;
+  onOpenDiary: () => void;
+  onOpenAiDiary: () => void;
+  onOpenExplorationLog: () => void;
   onOpenSettings: () => void;
   onEditCharacter: () => void;
-  onGoToModeSelect: () => void;
+  onEndExplorationEarly: () => void;
   onGoToHome: () => void;
 }
 
 export function InGameMenuModal({
   character,
-  selectedMode,
   locationLabel,
   gameTimeMinutes,
+  diaryCount,
+  aiDiaryCount,
+  explorationCount,
+  journeyStatus,
   onClose,
+  onOpenDiary,
+  onOpenAiDiary,
+  onOpenExplorationLog,
   onOpenSettings,
   onEditCharacter,
-  onGoToModeSelect,
+  onEndExplorationEarly,
   onGoToHome,
 }: InGameMenuModalProps) {
-  const modeMeta =
-    GAME_MODES.find((m) => m.id === selectedMode) ?? GAME_MODES[0];
-
   return (
     <RetroModal
       titleEn="GAME MENU"
@@ -71,10 +82,10 @@ export function InGameMenuModal({
             </div>
             <p className="text-xs text-[#6B4E3D] truncate">
               {getOptionLabel(OUTFIT_OPTIONS, character.outfit)} ·{' '}
-              {modeMeta.titleZh}
+              {journeyStatus === 'ended' ? '本次探索已結束' : '自由探索模式'}
             </p>
             <p className="font-mono text-xs text-[#3B2B22] tabular-nums">
-              {formatGameTime(gameTimeMinutes)} · {locationLabel}
+              {formatGameTime(gameTimeMinutes)} / 17:30 · {locationLabel}
             </p>
           </div>
         </div>
@@ -94,6 +105,57 @@ export function InGameMenuModal({
               RESUME
             </span>
             <span className="text-xs text-[#FBF7EE]/90">繼續探索</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              retroAudio.playConfirm();
+              onOpenAiDiary();
+            }}
+            className="flex min-h-[44px] w-full items-center justify-between gap-3 border-2 border-[#3B2B22] bg-[#FBF7EE] px-4 py-2 text-left text-[#3B2B22] transition-all duration-150 hover:bg-[#E6D6BE] active:translate-y-[1px] cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2.5 font-display text-xs font-bold tracking-[0.06em]">
+              <Feather className="h-4 w-4 text-[#D97838]" />
+              AI LIFE DIARY
+            </span>
+            <span className="text-xs text-[#6B4E3D] tabular-nums">
+              AI 生活日記（{aiDiaryCount} 篇）
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              retroAudio.playConfirm();
+              onOpenDiary();
+            }}
+            className="flex min-h-[44px] w-full items-center justify-between gap-3 border-2 border-[#3B2B22] bg-[#FBF7EE] px-4 py-2 text-left text-[#3B2B22] transition-all duration-150 hover:bg-[#E6D6BE] active:translate-y-[1px] cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2.5 font-display text-xs font-bold tracking-[0.06em]">
+              <BookOpen className="h-4 w-4 text-[#556B4E]" />
+              TRAVELER&apos;S DIARY
+            </span>
+            <span className="text-xs text-[#6B4E3D] tabular-nums">
+              旅人日記（{diaryCount} 篇）
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              retroAudio.playConfirm();
+              onOpenExplorationLog();
+            }}
+            className="flex min-h-[44px] w-full items-center justify-between gap-3 border-2 border-[#3B2B22] bg-[#FBF7EE] px-4 py-2 text-left text-[#3B2B22] transition-all duration-150 hover:bg-[#E6D6BE] active:translate-y-[1px] cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2.5 font-display text-xs font-bold tracking-[0.06em]">
+              <Compass className="h-4 w-4 text-[#556B4E]" />
+              EXPLORATION LOG
+            </span>
+            <span className="text-xs text-[#6B4E3D] tabular-nums">
+              探索紀錄（{explorationCount} 筆）
+            </span>
           </button>
 
           <button
@@ -126,20 +188,21 @@ export function InGameMenuModal({
             <span className="text-xs text-[#6B4E3D]">音效與顯示設定</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              retroAudio.playCancel();
-              onGoToModeSelect();
-            }}
-            className="flex min-h-[44px] w-full items-center justify-between gap-3 border-2 border-[#3B2B22] bg-[#FBF7EE] px-4 py-2 text-left text-[#3B2B22] transition-all duration-150 hover:bg-[#E6D6BE] active:translate-y-[1px] cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-2.5 font-display text-xs font-bold tracking-[0.06em]">
-              <Compass className="h-4 w-4 text-[#6B4E3D]" />
-              SELECT MODE
-            </span>
-            <span className="text-xs text-[#6B4E3D]">切換遊戲模式</span>
-          </button>
+          {journeyStatus === 'active' && (
+            <button
+              type="button"
+              onClick={onEndExplorationEarly}
+              className="flex min-h-[44px] w-full items-center justify-between gap-3 border-2 border-[#3B2B22] bg-[#F2E5CE] px-4 py-2 text-left text-[#3B2B22] transition-all duration-150 hover:bg-[#E6D6BE] active:translate-y-[1px] cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2.5 font-display text-xs font-bold tracking-[0.06em]">
+                <Flag className="h-4 w-4 text-[#B55B24]" />
+                END EXPLORATION
+              </span>
+              <span className="text-xs text-[#B55B24] font-semibold">
+                提前結束今日探索
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

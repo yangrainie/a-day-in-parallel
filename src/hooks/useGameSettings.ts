@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GameSettings } from '../types/game';
 import { retroAudio } from '../utils/retroAudio';
+import { sceneAudioManager } from '../utils/sceneAudioManager';
 
 const STORAGE_KEY = 'a_day_in_parallel_settings_v1';
 
@@ -9,8 +10,21 @@ function getSystemReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function isValidPercent(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= 100
+  );
+}
+
 export function getDefaultSettings(): GameSettings {
   return {
+    masterVolume: 80,
+    musicVolume: 70,
+    ambientVolume: 75,
+    muted: false,
     sfxEnabled: true,
     sfxVolume: 70,
     crtOverlay: true,
@@ -27,16 +41,24 @@ function loadInitialSettings(): GameSettings {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
     return {
+      masterVolume: isValidPercent(parsed.masterVolume)
+        ? parsed.masterVolume
+        : defaults.masterVolume,
+      musicVolume: isValidPercent(parsed.musicVolume)
+        ? parsed.musicVolume
+        : defaults.musicVolume,
+      ambientVolume: isValidPercent(parsed.ambientVolume)
+        ? parsed.ambientVolume
+        : defaults.ambientVolume,
+      muted:
+        typeof parsed.muted === 'boolean' ? parsed.muted : defaults.muted,
       sfxEnabled:
         typeof parsed.sfxEnabled === 'boolean'
           ? parsed.sfxEnabled
           : defaults.sfxEnabled,
-      sfxVolume:
-        typeof parsed.sfxVolume === 'number' &&
-        parsed.sfxVolume >= 0 &&
-        parsed.sfxVolume <= 100
-          ? parsed.sfxVolume
-          : defaults.sfxVolume,
+      sfxVolume: isValidPercent(parsed.sfxVolume)
+        ? parsed.sfxVolume
+        : defaults.sfxVolume,
       crtOverlay:
         typeof parsed.crtOverlay === 'boolean'
           ? parsed.crtOverlay
@@ -51,11 +73,27 @@ function loadInitialSettings(): GameSettings {
   }
 }
 
+export function syncAudioEngines(settings: GameSettings): void {
+  const effectiveSfxVolume = Math.round(
+    (settings.sfxVolume * settings.masterVolume) / 100
+  );
+  retroAudio.configure(
+    settings.sfxEnabled && !settings.muted,
+    effectiveSfxVolume
+  );
+  sceneAudioManager.configure({
+    masterVolume: settings.masterVolume,
+    musicVolume: settings.musicVolume,
+    ambientVolume: settings.ambientVolume,
+    muted: settings.muted,
+  });
+}
+
 export function useGameSettings() {
   const [settings, setSettings] = useState<GameSettings>(loadInitialSettings);
 
   useEffect(() => {
-    retroAudio.configure(settings.sfxEnabled, settings.sfxVolume);
+    syncAudioEngines(settings);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     } catch {

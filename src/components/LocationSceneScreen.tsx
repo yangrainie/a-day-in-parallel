@@ -1,19 +1,34 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { ReactNode, useEffect, useState } from 'react';
+import { ArrowLeft, Eye, MessageSquare } from 'lucide-react';
 import {
   CharacterProfile,
   GameSettings,
+  NpcEmotion,
   TownLocation,
 } from '../types/game';
 import { retroAudio } from '../utils/retroAudio';
 import { CharacterSprite } from './CharacterSprite';
 import { TownHudBar } from './TownHudBar';
 
+export interface LocationNpcSlot {
+  nameZh: string;
+  nameEn: string;
+  renderFullSprite: (emotion: NpcEmotion) => ReactNode;
+  onChatStart: () => void;
+  renderChatModal: (onClose: () => void) => ReactNode;
+}
+
 interface LocationSceneScreenProps {
   location: TownLocation;
   character: CharacterProfile;
   gameTimeMinutes: number;
   settings: GameSettings;
+  npcSlot?: LocationNpcSlot;
+  onInspectPoint?: (point: {
+    id: string;
+    label: string;
+    detail: string;
+  }) => void;
   onBackToMap: () => void;
   onOpenMenu: () => void;
 }
@@ -23,6 +38,8 @@ export function LocationSceneScreen({
   character,
   gameTimeMinutes,
   settings,
+  npcSlot,
+  onInspectPoint,
   onBackToMap,
   onOpenMenu,
 }: LocationSceneScreenProps) {
@@ -30,15 +47,21 @@ export function LocationSceneScreen({
     null
   );
   const [imgError, setImgError] = useState(false);
+  const [isNpcHovered, setIsNpcHovered] = useState(false);
+  const [isNpcChatOpen, setIsNpcChatOpen] = useState(false);
 
-  // Reset inspect selection & fallback state when switching locations
+  // Reset inspect selection, NPC hover/chat & fallback state when switching locations
   useEffect(() => {
     setSelectedInspectId(null);
     setImgError(false);
+    setIsNpcHovered(false);
+    setIsNpcChatOpen(false);
   }, [location.id]);
 
-  // Escape returns to Town Map cleanly
+  // Escape returns to Town Map cleanly when no NPC chat modal is open
   useEffect(() => {
+    if (isNpcChatOpen) return;
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -48,14 +71,35 @@ export function LocationSceneScreen({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onBackToMap]);
+  }, [isNpcChatOpen, onBackToMap]);
 
   const activeInspect =
     location.inspectPoints.find((pt) => pt.id === selectedInspectId) ?? null;
 
   const handleInspectClick = (pointId: string) => {
     retroAudio.playHover();
+    const isOpening = selectedInspectId !== pointId;
     setSelectedInspectId((prev) => (prev === pointId ? null : pointId));
+    if (isOpening && onInspectPoint) {
+      const pt = location.inspectPoints.find((item) => item.id === pointId);
+      if (pt) {
+        onInspectPoint({ id: pt.id, label: pt.label, detail: pt.detail });
+      }
+    }
+  };
+
+  const handleNpcHoverEnter = () => {
+    if (!isNpcHovered) {
+      retroAudio.playHover();
+      setIsNpcHovered(true);
+    }
+  };
+
+  const handleOpenNpcChat = () => {
+    if (!npcSlot) return;
+    retroAudio.playConfirm();
+    setIsNpcChatOpen(true);
+    npcSlot.onChatStart();
   };
 
   return (
@@ -120,8 +164,80 @@ export function LocationSceneScreen({
         onBackToMap={onBackToMap}
       />
 
-      {/* Middle Breathing Space (Lets the 16-bit Scene Artwork Shine) */}
+      {/* Middle Breathing Space (Lets the 16-bit Scene Artwork & Optional Clickable NPC Shine) */}
       <main className="relative z-10 flex flex-1 flex-col justify-end px-4 pb-5 pt-8 sm:px-8 sm:pb-8">
+        {/* Optional Clickable Standing NPC (e.g., Cafe Owner by the Siphon Counter) */}
+        {npcSlot && (
+          <div className="mx-auto w-full max-w-[960px] flex justify-end pr-3 sm:pr-10 md:pr-14 mb-2 sm:mb-3">
+            <button
+              type="button"
+              aria-label={`與${npcSlot.nameZh}（${npcSlot.nameEn}）自由對話`}
+              onMouseEnter={handleNpcHoverEnter}
+              onMouseLeave={() => setIsNpcHovered(false)}
+              onFocus={handleNpcHoverEnter}
+              onBlur={() => setIsNpcHovered(false)}
+              onClick={handleOpenNpcChat}
+              className="group relative flex flex-col items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FBF7EE]"
+            >
+              {/* Hover Tooltip Nameplate */}
+              <div
+                className={`pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 whitespace-nowrap transition-all duration-150 ${
+                  isNpcHovered
+                    ? 'opacity-100 translate-y-0'
+                    : 'opacity-0 translate-y-1'
+                }`}
+              >
+                <div className="border-2 border-[#3B2B22] bg-[#F5EFE2] px-3 py-1.5 text-center shadow-[0_3px_0_0_#3B2B22,0_8px_18px_rgba(43,32,26,0.45)]">
+                  <p className="text-xs font-bold text-[#3B2B22]">
+                    {npcSlot.nameZh}
+                    <span className="ml-1.5 font-display text-[10px] text-[#6B4E3D]">
+                      {npcSlot.nameEn}
+                    </span>
+                  </p>
+                  <p className="font-mono text-[10px] font-medium text-[#556B4E]">
+                    點擊自由對話（不消耗時間）
+                  </p>
+                </div>
+              </div>
+
+              {/* Subtle 16-bit Chat Indicator */}
+              <div
+                className={`mb-1 flex h-6 w-6 items-center justify-center border-2 border-[#3B2B22] transition-all duration-150 shadow-[0_2px_0_0_rgba(59,43,34,0.7)] ${
+                  isNpcHovered
+                    ? 'bg-[#D97838] text-[#FBF7EE] -translate-y-1'
+                    : 'bg-[#F5EFE2]/95 text-[#556B4E]'
+                } ${!settings.reducedMotion && !isNpcHovered ? 'animate-character-idle' : ''}`}
+              >
+                <MessageSquare className="h-3 w-3 stroke-[2.5]" />
+              </div>
+
+              {/* Standing 16-bit Pixel NPC Sprite */}
+              <div
+                className={`transition-transform duration-150 ${
+                  isNpcHovered
+                    ? '-translate-y-1 drop-shadow-[0_8px_0_rgba(43,32,26,0.52)]'
+                    : 'drop-shadow-[0_6px_0_rgba(43,32,26,0.42)]'
+                } ${!settings.reducedMotion ? 'animate-character-idle' : ''}`}
+              >
+                {npcSlot.renderFullSprite(isNpcHovered ? 'Happy' : 'Calm')}
+              </div>
+
+              {/* NPC Nameplate */}
+              <div
+                className={`-mt-1 border-2 border-[#3B2B22] px-2.5 py-0.5 shadow-[0_3px_0_0_rgba(59,43,34,0.75)] transition-colors ${
+                  isNpcHovered
+                    ? 'bg-[#556B4E] text-[#FBF7EE]'
+                    : 'bg-[#F5EFE2]/95 text-[#3B2B22]'
+                }`}
+              >
+                <p className="text-[11px] font-bold tracking-wider whitespace-nowrap">
+                  {npcSlot.nameZh}
+                </p>
+              </div>
+            </button>
+          </div>
+        )}
+
         <div className="mx-auto w-full max-w-[960px] flex flex-col md:flex-row md:items-end gap-4">
           {/* Player Character Full-Body 16-bit Presence Card (Desktop) */}
           <div className="hidden md:flex shrink-0 flex-col items-center border-2 border-[#3B2B22] bg-[#F5EFE2]/92 px-3 pt-2.5 pb-2 shadow-[0_5px_0_0_rgba(59,43,34,0.55)]">
@@ -179,12 +295,12 @@ export function LocationSceneScreen({
               )}
             </div>
 
-            {/* Bottom Controls: Lightweight Environment Inspect Buttons + Return to Town Map */}
+            {/* Bottom Controls: Lightweight Environment Inspect Buttons + Optional NPC Talk CTA + Return to Town Map */}
             <div className="mt-4 pt-3.5 border-t border-[#A8896C]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div
                 className="flex flex-wrap items-center gap-2"
                 role="group"
-                aria-label="場景細節觀察"
+                aria-label="場景互動"
               >
                 {location.inspectPoints.map((pt) => {
                   const isSelected = selectedInspectId === pt.id;
@@ -205,6 +321,17 @@ export function LocationSceneScreen({
                     </button>
                   );
                 })}
+
+                {npcSlot && (
+                  <button
+                    type="button"
+                    onClick={handleOpenNpcChat}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 border-2 border-[#3B2B22] bg-[#556B4E] px-3.5 py-1 text-xs font-bold text-[#FBF7EE] shadow-[0_2px_0_0_#3B2B22] transition-all duration-150 hover:bg-[#66805E] active:translate-y-[1px] whitespace-nowrap cursor-pointer"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                    <span>與{npcSlot.nameZh}聊天</span>
+                  </button>
+                )}
               </div>
 
               <button
@@ -222,6 +349,11 @@ export function LocationSceneScreen({
           </section>
         </div>
       </main>
+
+      {/* Optional NPC AI Free-Form Chat Modal */}
+      {npcSlot &&
+        isNpcChatOpen &&
+        npcSlot.renderChatModal(() => setIsNpcChatOpen(false))}
     </div>
   );
 }
