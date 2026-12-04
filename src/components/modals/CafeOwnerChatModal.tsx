@@ -9,15 +9,14 @@ interface CafeOwnerChatModalProps {
   playerName: string;
   gameTime: string;
   storyState: StationMasterStoryState;
-  hasDiaryEntry: boolean;
   onUpdateStoryState: (next: StationMasterStoryState) => void;
   onRecordNpcDialogue: (entry: {
     playerMessage: string;
     npcReply: string;
     emotion: NpcEmotion;
   }) => void;
-  onUnlockHiddenStory: () => boolean;
-  onOpenDiary: () => void;
+  onUnlockHiddenStory: () => void;
+  onAdvanceTime: (deltaMinutes: number) => void;
   onClose: () => void;
 }
 

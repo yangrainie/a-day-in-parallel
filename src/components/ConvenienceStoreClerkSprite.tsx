@@ -8,12 +8,12 @@ interface ConvenienceStoreClerkSpriteProps {
 }
 
 const OUTLINE = '#3B2B22';
-const SKIN_BASE = '#F2CCA8';
-const SKIN_LIGHT = '#FCE0C5';
-const SKIN_SHADOW = '#D3A27B';
+const SKIN_BASE = '#F4CFAF';
+const SKIN_LIGHT = '#FCE2C8';
+const SKIN_SHADOW = '#D5A47E';
 const HAIR_DARK = '#3E2C22';
 const HAIR_MID = '#5C4233';
-const HAIR_LIGHT = '#7E5E4B';
+const HAIR_LIGHT = '#805F4B';
 const SHIRT_CREAM = '#F5EFE2';
 const SHIRT_SHADOW = '#DDD0BC';
 const VEST_BASE = '#556B4E';
@@ -21,8 +21,10 @@ const VEST_LIGHT = '#6B8562';
 const VEST_SHADOW = '#3E5039';
 const STRIPE_ORANGE = '#D97838';
 const STRIPE_ORANGE_LIGHT = '#E88F4F';
-const PANTS_BASE = '#5E4B3E';
-const PANTS_LIGHT = '#786151';
+const SKIRT_BASE = '#5E4B3E';
+const SKIRT_SHADOW = '#49392F';
+const SKIRT_LIGHT = '#786151';
+const BLUSH = '#E69B88';
 
 export function ConvenienceStoreClerkSprite({
   emotion = 'Calm',
@@ -36,7 +38,7 @@ export function ConvenienceStoreClerkSprite({
       viewBox={viewBox}
       shapeRendering="crispEdges"
       role="img"
-      aria-label={`便利商店年輕店員 16-bit 像素立繪（${NPC_EMOTION_LABELS[emotion].zh}）`}
+      aria-label={`便利商店年輕店員（女性）16-bit 像素立繪（${NPC_EMOTION_LABELS[emotion].zh}）`}
       className={`pixel-art select-none ${className}`}
     >
       {/* Ground Contact Shadow (Full Body) */}
@@ -48,7 +50,27 @@ export function ConvenienceStoreClerkSprite({
         </g>
       )}
 
-      {/* ==================== 1. LEGS, SNEAKERS & ARMS (FULL BODY) ==================== */}
+      {/* ==================== 0. BACK HAIR & SIDE PONYTAIL LAYER ==================== */}
+      <g>
+        {/* Lively side ponytail cascading on viewer's left (clearly visible in portrait & full) */}
+        <rect x="13" y="21" width="9" height="18" fill={OUTLINE} />
+        <rect x="12" y="27" width="8" height="16" fill={OUTLINE} />
+        <rect x="14" y="22" width="7" height="16" fill={HAIR_DARK} />
+        <rect x="13" y="28" width="6" height="14" fill={HAIR_MID} />
+        <rect x="14" y="30" width="2" height="9" fill={HAIR_LIGHT} />
+        <rect x="13" y="40" width="5" height="2" fill={HAIR_DARK} />
+        {/* Warm orange retro scrunchie / hair tie */}
+        <rect x="18" y="22" width="4" height="4" fill={OUTLINE} />
+        <rect x="19" y="23" width="2" height="2" fill={STRIPE_ORANGE} />
+        <rect x="19" y="23" width="1" height="1" fill={STRIPE_ORANGE_LIGHT} />
+
+        {/* Back hair base behind head */}
+        <rect x="19" y="16" width="26" height="22" fill={OUTLINE} />
+        <rect x="20" y="17" width="24" height="20" fill={HAIR_DARK} />
+        <rect x="21" y="19" width="22" height="16" fill={HAIR_MID} />
+      </g>
+
+      {/* ==================== 1. SKIRT, LEGS, SNEAKERS & ARMS (FULL BODY) ==================== */}
       {framing === 'full' && (
         <g>
           {/* Casual 1996 Cream & Olive Sneakers */}
@@ -61,29 +83,42 @@ export function ConvenienceStoreClerkSprite({
           <rect x="25" y="83" width="3" height="1" fill={VEST_BASE} />
           <rect x="36" y="83" width="3" height="1" fill={VEST_BASE} />
 
-          {/* Casual Warm-Brown Trousers */}
-          <rect x="23" y="65" width="18" height="17" fill={OUTLINE} />
-          <rect x="24" y="66" width="7" height="15" fill={PANTS_BASE} />
-          <rect x="33" y="66" width="7" height="15" fill={PANTS_BASE} />
-          <rect x="31" y="69" width="2" height="12" fill={OUTLINE} />
-          <rect x="25" y="67" width="2" height="13" fill={PANTS_LIGHT} />
-          <rect x="34" y="67" width="2" height="13" fill={PANTS_LIGHT} />
+          {/* Legs & Cream Ankle Socks */}
+          <rect x="24" y="72" width="6" height="10" fill={OUTLINE} />
+          <rect x="34" y="72" width="6" height="10" fill={OUTLINE} />
+          <rect x="25" y="73" width="4" height="4" fill={SKIN_BASE} />
+          <rect x="35" y="73" width="4" height="4" fill={SKIN_BASE} />
+          <rect x="25" y="73" width="1" height="4" fill={SKIN_SHADOW} />
+          <rect x="35" y="73" width="1" height="4" fill={SKIN_SHADOW} />
+          <rect x="25" y="77" width="4" height="4" fill={SHIRT_CREAM} />
+          <rect x="35" y="77" width="4" height="4" fill={SHIRT_CREAM} />
+          <rect x="25" y="77" width="4" height="1" fill="#A8896C" />
+          <rect x="35" y="77" width="4" height="1" fill="#A8896C" />
 
-          {/* Left Arm: Short-sleeve Cream Polo & Relaxed Hand */}
-          <rect x="16" y="44" width="6" height="19" fill={OUTLINE} />
-          <rect x="17" y="45" width="4" height="8" fill={SHIRT_CREAM} />
-          <rect x="17" y="51" width="4" height="2" fill={SHIRT_SHADOW} />
-          <rect x="17" y="53" width="4" height="7" fill={SKIN_BASE} />
-          <rect x="17" y="60" width="4" height="4" fill={OUTLINE} />
-          <rect x="18" y="61" width="2" height="2" fill={SKIN_BASE} />
+          {/* Practical Warm-Brown A-Line Skirt */}
+          <rect x="20" y="63" width="24" height="12" fill={OUTLINE} />
+          <rect x="21" y="64" width="22" height="10" fill={SKIRT_BASE} />
+          <rect x="25" y="64" width="2" height="10" fill={SKIRT_SHADOW} />
+          <rect x="31" y="64" width="2" height="10" fill={SKIRT_SHADOW} />
+          <rect x="37" y="64" width="2" height="10" fill={SKIRT_SHADOW} />
+          <rect x="22" y="65" width="2" height="8" fill={SKIRT_LIGHT} />
+          <rect x="34" y="65" width="2" height="8" fill={SKIRT_LIGHT} />
+
+          {/* Left Arm: Short-sleeve Cream Blouse & Relaxed Hand */}
+          <rect x="17" y="44" width="5" height="18" fill={OUTLINE} />
+          <rect x="18" y="45" width="3" height="8" fill={SHIRT_CREAM} />
+          <rect x="18" y="51" width="3" height="2" fill={SHIRT_SHADOW} />
+          <rect x="18" y="53" width="3" height="6" fill={SKIN_BASE} />
+          <rect x="18" y="59" width="3" height="4" fill={OUTLINE} />
+          <rect x="19" y="60" width="1" height="2" fill={SKIN_BASE} />
 
           {/* Right Arm: Holding Small Inventory Clipboard */}
-          <rect x="42" y="44" width="6" height="17" fill={OUTLINE} />
-          <rect x="43" y="45" width="4" height="8" fill={SHIRT_CREAM} />
-          <rect x="45" y="45" width="2" height="8" fill={SHIRT_SHADOW} />
-          <rect x="43" y="53" width="4" height="6" fill={SKIN_BASE} />
-          <rect x="43" y="58" width="4" height="4" fill={OUTLINE} />
-          <rect x="44" y="59" width="2" height="2" fill={SKIN_BASE} />
+          <rect x="42" y="44" width="5" height="17" fill={OUTLINE} />
+          <rect x="43" y="45" width="3" height="8" fill={SHIRT_CREAM} />
+          <rect x="44" y="45" width="2" height="8" fill={SHIRT_SHADOW} />
+          <rect x="43" y="53" width="3" height="6" fill={SKIN_BASE} />
+          <rect x="43" y="58" width="3" height="4" fill={OUTLINE} />
+          <rect x="44" y="59" width="1" height="2" fill={SKIN_BASE} />
 
           {/* Retro Wooden Stock Clipboard & Checklist Paper */}
           <rect x="45" y="51" width="9" height="12" fill={OUTLINE} />
@@ -96,28 +131,27 @@ export function ConvenienceStoreClerkSprite({
         </g>
       )}
 
-      {/* ==================== 2. 1996 KONBINI UNIFORM VEST & POLO ==================== */}
+      {/* ==================== 2. 1996 KONBINI UNIFORM VEST & BLOUSE ==================== */}
       <g>
-        {/* Cream Polo Collar & Torso Base */}
-        <rect x="20" y="42" width="24" height="24" fill={OUTLINE} />
-        <rect x="21" y="43" width="22" height="22" fill={VEST_BASE} />
-        <rect x="21" y="43" width="4" height="21" fill={VEST_LIGHT} />
-        <rect x="39" y="43" width="4" height="21" fill={VEST_SHADOW} />
+        {/* Uniform Vest Torso */}
+        <rect x="21" y="42" width="22" height="23" fill={OUTLINE} />
+        <rect x="22" y="43" width="20" height="21" fill={VEST_BASE} />
+        <rect x="22" y="43" width="4" height="20" fill={VEST_LIGHT} />
+        <rect x="38" y="43" width="4" height="20" fill={VEST_SHADOW} />
 
-        {/* Inner Cream Polo V-Neck & Collar */}
+        {/* Inner Cream Collared Blouse V-Neck */}
         <rect x="26" y="42" width="12" height="4" fill="#FBF7EE" />
         <rect x="28" y="45" width="8" height="4" fill={SHIRT_CREAM} />
         <rect x="30" y="48" width="4" height="2" fill={SHIRT_SHADOW} />
-        {/* Tiny Polo Buttons */}
         <rect x="31" y="46" width="2" height="1" fill="#A8896C" />
 
         {/* Signature 1996 Konbini Horizontal Warm-Orange & Cream Stripes */}
-        <rect x="21" y="53" width="22" height="2" fill={STRIPE_ORANGE} />
-        <rect x="21" y="53" width="5" height="2" fill={STRIPE_ORANGE_LIGHT} />
-        <rect x="21" y="55" width="22" height="1" fill={SHIRT_CREAM} />
+        <rect x="22" y="53" width="20" height="2" fill={STRIPE_ORANGE} />
+        <rect x="22" y="53" width="5" height="2" fill={STRIPE_ORANGE_LIGHT} />
+        <rect x="22" y="55" width="20" height="1" fill={SHIRT_CREAM} />
 
         {/* Vest Center Seam */}
-        <rect x="31" y="50" width="2" height="15" fill={VEST_SHADOW} />
+        <rect x="31" y="50" width="2" height="14" fill={VEST_SHADOW} />
 
         {/* Clerk Name Badge on Left Chest */}
         <rect x="34" y="48" width="6" height="4" fill={OUTLINE} />
@@ -133,109 +167,128 @@ export function ConvenienceStoreClerkSprite({
         <rect x="39" y="57" width="1" height="3" fill={STRIPE_ORANGE} />
       </g>
 
-      {/* ==================== 3. NECK, FACE & YOUTHFUL TOUSLED HAIR ==================== */}
+      {/* ==================== 3. NECK, FACE & YOUTHFUL FEMININE HAIR ==================== */}
       <g>
         {/* Neck */}
-        <rect x="28" y="38" width="8" height="5" fill={OUTLINE} />
-        <rect x="29" y="38" width="6" height="4" fill={SKIN_SHADOW} />
-        <rect x="30" y="38" width="4" height="3" fill={SKIN_BASE} />
+        <rect x="29" y="38" width="6" height="5" fill={OUTLINE} />
+        <rect x="30" y="38" width="4" height="4" fill={SKIN_SHADOW} />
+        <rect x="30" y="38" width="4" height="2" fill={SKIN_BASE} />
 
-        {/* Back Hair & Ears */}
-        <rect x="19" y="16" width="26" height="20" fill={OUTLINE} />
-        <rect x="20" y="17" width="24" height="16" fill={HAIR_DARK} />
-        <rect x="20" y="28" width="2" height="4" fill={SKIN_BASE} />
-        <rect x="42" y="28" width="2" height="4" fill={SKIN_SHADOW} />
+        {/* Ears */}
+        <rect x="21" y="28" width="2" height="4" fill={SKIN_BASE} />
+        <rect x="41" y="28" width="2" height="4" fill={SKIN_SHADOW} />
 
-        {/* Youthful Bright Face Base */}
-        <rect x="22" y="20" width="20" height="19" fill={OUTLINE} />
-        <rect x="23" y="21" width="18" height="17" fill={SKIN_BASE} />
-        <rect x="24" y="21" width="14" height="3" fill={SKIN_LIGHT} />
-        <rect x="23" y="35" width="18" height="3" fill={SKIN_SHADOW} />
-        <rect x="39" y="24" width="2" height="12" fill={SKIN_SHADOW} />
+        {/* Youthful Bright Face Base (Soft Feminine Chin) */}
+        <rect x="22" y="20" width="20" height="17" fill={OUTLINE} />
+        <rect x="24" y="37" width="16" height="2" fill={OUTLINE} />
+        <rect x="23" y="21" width="18" height="15" fill={SKIN_BASE} />
+        <rect x="25" y="36" width="14" height="2" fill={SKIN_BASE} />
+        <rect x="25" y="21" width="13" height="3" fill={SKIN_LIGHT} />
+        <rect x="26" y="36" width="12" height="2" fill={SKIN_SHADOW} />
+        <rect x="39" y="24" width="2" height="11" fill={SKIN_SHADOW} />
         {/* Subtle Nose */}
-        <rect x="31" y="29" width="2" height="2" fill={SKIN_SHADOW} />
+        <rect x="31" y="29" width="2" height="1" fill={SKIN_SHADOW} />
 
-        {/* Tousled 1996 Youthful Short-Medium Hair with Messy Curtain Bangs */}
+        {/* Crown & Soft Layered 1996 Bangs */}
         <rect x="19" y="11" width="26" height="10" fill={OUTLINE} />
         <rect x="22" y="10" width="20" height="3" fill={OUTLINE} />
         <rect x="20" y="12" width="24" height="8" fill={HAIR_DARK} />
         <rect x="22" y="11" width="20" height="6" fill={HAIR_MID} />
         <rect x="25" y="12" width="12" height="2" fill={HAIR_LIGHT} />
-        {/* Playful small hair tuft on top */}
-        <rect x="28" y="9" width="4" height="2" fill={OUTLINE} />
-        <rect x="29" y="10" width="2" height="1" fill={HAIR_MID} />
-        {/* Layered Curtain Bangs */}
-        <rect x="22" y="19" width="5" height="4" fill={HAIR_DARK} />
-        <rect x="23" y="19" width="3" height="3" fill={HAIR_MID} />
-        <rect x="29" y="19" width="4" height="3" fill={HAIR_DARK} />
-        <rect x="30" y="19" width="2" height="2" fill={HAIR_MID} />
-        <rect x="36" y="19" width="6" height="4" fill={HAIR_DARK} />
-        <rect x="37" y="19" width="4" height="3" fill={HAIR_MID} />
+        {/* Wispy Layered Bangs */}
+        <rect x="22" y="19" width="6" height="4" fill={HAIR_DARK} />
+        <rect x="23" y="19" width="4" height="3" fill={HAIR_MID} />
+        <rect x="29" y="19" width="5" height="3" fill={HAIR_DARK} />
+        <rect x="30" y="19" width="3" height="2" fill={HAIR_MID} />
+        <rect x="35" y="19" width="7" height="4" fill={HAIR_DARK} />
+        <rect x="36" y="19" width="5" height="3" fill={HAIR_MID} />
+        {/* Soft Face-Framing Side Locks */}
+        <rect x="20" y="21" width="3" height="16" fill={HAIR_DARK} />
+        <rect x="21" y="21" width="2" height="14" fill={HAIR_MID} />
+        <rect x="41" y="21" width="3" height="16" fill={HAIR_DARK} />
+        <rect x="41" y="21" width="2" height="14" fill={HAIR_MID} />
+        {/* Tiny 1996 Cream & Orange Hairpin Accent */}
+        <rect x="37" y="18" width="4" height="2" fill={OUTLINE} />
+        <rect x="38" y="18" width="2" height="1" fill="#FBF7EE" />
+        <rect x="40" y="18" width="1" height="1" fill={STRIPE_ORANGE} />
       </g>
 
-      {/* ==================== 4. EXPRESSIVE 5-EMOTION FACIAL FEATURES ==================== */}
+      {/* ==================== 4. EXPRESSIVE 5-EMOTION FEMININE FACIAL FEATURES ==================== */}
       <g>
         {/* CALM: Bright, approachable everyday konbini smile */}
         {emotion === 'Calm' && (
           <>
-            <rect x="25" y="24" width="4" height="1" fill={HAIR_DARK} />
-            <rect x="35" y="24" width="4" height="1" fill={HAIR_DARK} />
+            <rect x="26" y="24" width="3" height="1" fill={HAIR_DARK} />
+            <rect x="35" y="24" width="3" height="1" fill={HAIR_DARK} />
             <rect x="26" y="26" width="3" height="3" fill={OUTLINE} />
             <rect x="35" y="26" width="3" height="3" fill={OUTLINE} />
+            {/* Subtle outer eyelash pixels */}
+            <rect x="25" y="26" width="1" height="1" fill={OUTLINE} />
+            <rect x="38" y="26" width="1" height="1" fill={OUTLINE} />
             <rect x="26" y="26" width="1" height="1" fill="#FBF7EE" />
             <rect x="35" y="26" width="1" height="1" fill="#FBF7EE" />
-            <rect x="29" y="33" width="6" height="1" fill={OUTLINE} />
-            <rect x="35" y="32" width="1" height="1" fill={OUTLINE} />
+            <rect x="24" y="30" width="3" height="1" fill={BLUSH} opacity="0.6" />
+            <rect x="37" y="30" width="3" height="1" fill={BLUSH} opacity="0.6" />
+            <rect x="29" y="33" width="6" height="1" fill="#B56656" />
+            <rect x="35" y="32" width="1" height="1" fill="#B56656" />
           </>
         )}
 
         {/* HAPPY: Energetic squinting smile & warm rosy cheeks */}
         {emotion === 'Happy' && (
           <>
-            <rect x="25" y="23" width="4" height="1" fill={HAIR_DARK} />
-            <rect x="35" y="23" width="4" height="1" fill={HAIR_DARK} />
+            <rect x="26" y="23" width="3" height="1" fill={HAIR_DARK} />
+            <rect x="35" y="23" width="3" height="1" fill={HAIR_DARK} />
             <rect x="26" y="26" width="3" height="1" fill={OUTLINE} />
             <rect x="25" y="27" width="1" height="1" fill={OUTLINE} />
             <rect x="29" y="27" width="1" height="1" fill={OUTLINE} />
             <rect x="35" y="26" width="3" height="1" fill={OUTLINE} />
             <rect x="34" y="27" width="1" height="1" fill={OUTLINE} />
             <rect x="38" y="27" width="1" height="1" fill={OUTLINE} />
-            <rect x="24" y="30" width="3" height="2" fill="#E39784" opacity="0.68" />
-            <rect x="37" y="30" width="3" height="2" fill="#E39784" opacity="0.68" />
-            <rect x="28" y="32" width="8" height="2" fill={OUTLINE} />
+            <rect x="24" y="30" width="3" height="2" fill={BLUSH} opacity="0.75" />
+            <rect x="37" y="30" width="3" height="2" fill={BLUSH} opacity="0.75" />
+            <rect x="28" y="32" width="8" height="2" fill="#B56656" />
             <rect x="29" y="32" width="6" height="1" fill="#FBF7EE" />
-            <rect x="29" y="34" width="6" height="1" fill={OUTLINE} />
+            <rect x="29" y="34" width="6" height="1" fill="#B56656" />
           </>
         )}
 
         {/* CURIOUS: Lively raised brow & interested glance */}
         {emotion === 'Curious' && (
           <>
-            <rect x="25" y="24" width="4" height="1" fill={HAIR_DARK} />
-            <rect x="35" y="22" width="4" height="1" fill={HAIR_DARK} />
-            <rect x="39" y="23" width="1" height="1" fill={HAIR_DARK} />
+            <rect x="26" y="24" width="3" height="1" fill={HAIR_DARK} />
+            <rect x="35" y="22" width="3" height="1" fill={HAIR_DARK} />
+            <rect x="38" y="23" width="1" height="1" fill={HAIR_DARK} />
             <rect x="27" y="26" width="3" height="3" fill={OUTLINE} />
             <rect x="36" y="26" width="3" height="3" fill={OUTLINE} />
+            <rect x="25" y="26" width="1" height="1" fill={OUTLINE} />
+            <rect x="39" y="26" width="1" height="1" fill={OUTLINE} />
             <rect x="28" y="26" width="1" height="1" fill="#FBF7EE" />
             <rect x="37" y="26" width="1" height="1" fill="#FBF7EE" />
-            <rect x="30" y="33" width="4" height="1" fill={OUTLINE} />
-            <rect x="34" y="32" width="1" height="1" fill={OUTLINE} />
+            <rect x="24" y="30" width="3" height="1" fill={BLUSH} opacity="0.58" />
+            <rect x="37" y="30" width="3" height="1" fill={BLUSH} opacity="0.58" />
+            <rect x="30" y="33" width="4" height="1" fill="#B56656" />
+            <rect x="34" y="32" width="1" height="1" fill="#B56656" />
           </>
         )}
 
         {/* SURPRISED: Wide bright eyes & open mouth */}
         {emotion === 'Surprised' && (
           <>
-            <rect x="25" y="22" width="4" height="1" fill={HAIR_DARK} />
-            <rect x="35" y="22" width="4" height="1" fill={HAIR_DARK} />
+            <rect x="26" y="22" width="3" height="1" fill={HAIR_DARK} />
+            <rect x="35" y="22" width="3" height="1" fill={HAIR_DARK} />
             <rect x="25" y="25" width="4" height="4" fill="#FBF7EE" />
             <rect x="35" y="25" width="4" height="4" fill="#FBF7EE" />
             <rect x="26" y="26" width="3" height="3" fill={OUTLINE} />
             <rect x="36" y="26" width="3" height="3" fill={OUTLINE} />
+            <rect x="25" y="26" width="1" height="1" fill={OUTLINE} />
+            <rect x="39" y="26" width="1" height="1" fill={OUTLINE} />
             <rect x="26" y="26" width="1" height="1" fill="#FBF7EE" />
             <rect x="36" y="26" width="1" height="1" fill="#FBF7EE" />
+            <rect x="24" y="30" width="3" height="1" fill={BLUSH} opacity="0.6" />
+            <rect x="37" y="30" width="3" height="1" fill={BLUSH} opacity="0.6" />
             <rect x="30" y="32" width="4" height="3" fill={OUTLINE} />
-            <rect x="31" y="33" width="2" height="1" fill="#9E4F3D" />
+            <rect x="31" y="33" width="2" height="1" fill="#B56656" />
           </>
         )}
 
@@ -248,11 +301,13 @@ export function ConvenienceStoreClerkSprite({
             <rect x="37" y="25" width="2" height="1" fill={HAIR_DARK} />
             <rect x="26" y="27" width="3" height="2" fill={OUTLINE} />
             <rect x="35" y="27" width="3" height="2" fill={OUTLINE} />
+            <rect x="25" y="27" width="1" height="1" fill={OUTLINE} />
+            <rect x="38" y="27" width="1" height="1" fill={OUTLINE} />
             <rect x="26" y="27" width="1" height="1" fill="#B5C7D0" />
             <rect x="35" y="27" width="1" height="1" fill="#B5C7D0" />
-            <rect x="30" y="33" width="4" height="1" fill={OUTLINE} />
-            <rect x="29" y="34" width="1" height="1" fill={OUTLINE} />
-            <rect x="34" y="34" width="1" height="1" fill={OUTLINE} />
+            <rect x="30" y="33" width="4" height="1" fill="#B56656" />
+            <rect x="29" y="34" width="1" height="1" fill="#B56656" />
+            <rect x="34" y="34" width="1" height="1" fill="#B56656" />
           </>
         )}
       </g>

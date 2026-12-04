@@ -37,9 +37,8 @@ interface ParkSceneScreenProps {
   isJourneyEnded: boolean;
   settings: GameSettings;
   storyState: StationMasterStoryState;
-  hasDiaryEntry: boolean;
   onUpdateStoryState: (next: StationMasterStoryState) => void;
-  onUnlockHiddenStory: () => boolean;
+  onUnlockHiddenStory: () => void;
   onRecordObjectInteraction: (params: {
     targetId: string;
     targetName: string;
@@ -57,7 +56,6 @@ interface ParkSceneScreenProps {
     npcReply: string;
     emotion: NpcEmotion;
   }) => void;
-  onOpenDiary: () => void;
   onAdvanceTime: (deltaMinutes: number) => void;
   onBackToMap: () => void;
   onOpenMenu: () => void;
@@ -69,13 +67,11 @@ export function ParkSceneScreen({
   isJourneyEnded,
   settings,
   storyState,
-  hasDiaryEntry,
   onUpdateStoryState,
   onUnlockHiddenStory,
   onRecordObjectInteraction,
   onRecordNpcChatStart,
   onRecordNpcDialogue,
-  onOpenDiary,
   onAdvanceTime,
   onBackToMap,
   onOpenMenu,
@@ -445,7 +441,7 @@ export function ParkSceneScreen({
                   </span>
                 </p>
                 <p className="font-mono text-[10px] font-medium text-[#556B4E]">
-                  點擊自由對話（不消耗時間）
+                  點擊自由對話（每則訊息 +5 分鐘）
                 </p>
               </div>
             </div>
@@ -591,7 +587,7 @@ export function ParkSceneScreen({
                   午後散步的居民
                 </span>
                 <span>
-                  每天下午來公園散步的溫和居民，喜歡細看小鎮光影，點擊可自由聊天（不消耗時間）
+                  每天下午來公園散步的溫和居民，喜歡細看小鎮光影，點擊可自由聊天（每則訊息 +5 分鐘）
                 </span>
               </>
             ) : hoveredHotspot ? (
@@ -687,20 +683,16 @@ export function ParkSceneScreen({
         />
       )}
 
-      {/* Park Resident AI Free-Form Chat Modal (Zero time consumption) */}
+      {/* Park Resident AI Free-Form Chat Modal (+5 minutes per message) */}
       {isChatOpen && (
         <ParkResidentChatModal
           playerName={character.name}
           gameTime={formatGameTime(gameTimeMinutes)}
           storyState={storyState}
-          hasDiaryEntry={hasDiaryEntry}
           onUpdateStoryState={onUpdateStoryState}
           onRecordNpcDialogue={onRecordNpcDialogue}
           onUnlockHiddenStory={onUnlockHiddenStory}
-          onOpenDiary={() => {
-            setIsChatOpen(false);
-            onOpenDiary();
-          }}
+          onAdvanceTime={onAdvanceTime}
           onClose={() => setIsChatOpen(false)}
         />
       )}

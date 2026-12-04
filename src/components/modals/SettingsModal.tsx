@@ -354,7 +354,7 @@ export function SettingsModal({
                   清除所有遊戲紀錄（Clear All Records）
                 </p>
                 <p className="text-xs text-[#6B4E3D] mt-0.5 leading-relaxed">
-                  永久刪除所有探索紀錄、歷史旅程及 AI 生成的個人日記，並保留角色資料與遊戲偏好設定。
+                  永久刪除所有探索紀錄、歷史旅程及 AI 探索傾向分析紀錄，並保留角色資料與遊戲偏好設定。
                 </p>
               </div>
               <button
@@ -447,7 +447,7 @@ export function SettingsModal({
               className="p-5 sm:p-6 space-y-3.5 text-sm leading-relaxed text-[#3B2B22]"
             >
               <p>
-                此操作將永久刪除所有探索紀錄、歷史旅程及 AI 生成的個人日記，且無法復原。
+                此操作將永久刪除所有探索紀錄、歷史旅程及 AI 探索傾向分析紀錄，且無法復原。
               </p>
               <p className="text-[#6B4E3D]">
                 你的角色資料、外觀設定及遊戲偏好設定都會保留，不會受到影響。

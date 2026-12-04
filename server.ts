@@ -8,9 +8,28 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
-const GEMINI_PRIMARY_MODEL = 'gemini-3.1-flash-lite';
-const GEMINI_FALLBACK_MODEL = 'gemini-4-hydrogen';
+function parseCliOption(flag: string): string | undefined {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === flag && args[i + 1]) {
+      return args[i + 1];
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      return arg.slice(flag.length + 1);
+    }
+  }
+  return undefined;
+}
+
+const cliPort = Number(parseCliOption('--port'));
+const PORT =
+  Number.isFinite(cliPort) && cliPort > 0
+    ? cliPort
+    : Number(process.env.PORT) || 3000;
+const HOST = parseCliOption('--host') || process.env.HOST || '0.0.0.0';
+const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
+const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 
 type NpcEmotion = 'Happy' | 'Curious' | 'Surprised' | 'Sad' | 'Calm';
 type StoryStage = 0 | 1 | 2 | 3;
@@ -46,12 +65,21 @@ interface ValidatedChatPayload {
   };
 }
 
+let cachedGeminiClient: GoogleGenAI | null = null;
+let cachedGeminiApiKey: string | null = null;
+
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    cachedGeminiClient = null;
+    cachedGeminiApiKey = null;
     return null;
   }
-  return new GoogleGenAI({
+  if (cachedGeminiClient && cachedGeminiApiKey === apiKey) {
+    return cachedGeminiClient;
+  }
+  cachedGeminiApiKey = apiKey;
+  cachedGeminiClient = new GoogleGenAI({
     apiKey,
     httpOptions: {
       headers: {
@@ -59,6 +87,7 @@ function getGeminiClient(): GoogleGenAI | null {
       },
     },
   });
+  return cachedGeminiClient;
 }
 
 function normalizeEmotion(raw: unknown): NpcEmotion {
@@ -88,8 +117,10 @@ function safeJsonParse<T>(rawText: string | undefined): T | null {
 
 const MAX_HISTORY_MESSAGES = 8;
 const MAX_HISTORY_ITEM_CHARS = 220;
-const PRIMARY_TIMEOUT_MS = 25000;
-const FALLBACK_TIMEOUT_MS = 20000;
+const PRIMARY_TIMEOUT_MS = 18000;
+const FALLBACK_TIMEOUT_MS = 18000;
+const ANALYSIS_PRIMARY_TIMEOUT_MS = 28000;
+const ANALYSIS_FALLBACK_TIMEOUT_MS = 22000;
 const DEFAULT_RATE_LIMIT_RETRY_SEC = 15;
 
 type GeminiErrorKind =
@@ -432,9 +463,9 @@ const NPC_CHAT_DEFINITIONS: Record<SupportedNpcId, NpcChatDefinition> = {
     logScope: 'CafeOwnerChat',
     displayName: '咖啡廳老闆',
     defaultSceneName: 'Café（復古咖啡廳）',
-    coreProfile: `你是 1996 年 8 月夏末日本地方小鎮站前轉角「復古咖啡廳（Café）」的老闆（鎮民親切稱你「小林老闆」或「老闆」，約四十多歲）。
+    coreProfile: `你是 1996 年 8 月夏末日本地方小鎮站前轉角「復古咖啡廳（Café）」的女性老闆（鎮民親切稱你「小林老闆」或「老闆娘」，約四十多歲）。
 【固定性格與口吻】
-- 親切、溫和、健談，喜歡和客人聊天，對這座小鎮懷有深厚感情，語氣自然有生活溫度，具九〇年代日式喫茶店店主從容自在的氣息。
+- 親切、溫和、健談，喜歡和客人聊天，對這座小鎮懷有深厚感情，語氣自然溫潤有生活溫度，具九〇年代日式喫茶店女店主從容自在的氣息。
 - 使用自然、生活化的繁體中文口語，絕非客服腔、不裝可愛、不出現系統術語或括號動作。
 - 每次回覆約 2 至 4 句（60～140 字），溫暖精鍊、根據玩家提問自然延伸話題。
 - 絕對不要每輪都主動講述背景故事或推銷過往回憶；也嚴禁自行捏造玩家尚未發生的經歷（除非玩家自己提起，不可假裝玩家已經點了飲料或去過特定地點）。
@@ -447,8 +478,8 @@ const NPC_CHAT_DEFINITIONS: Record<SupportedNpcId, NpcChatDefinition> = {
     stageLore: {
       0: '- Stage 0（日常交流）：只自然聊眼前的咖啡香氣、店內光影、小鎮生活與回應玩家提問；嚴格禁止主動提起這間店的過去由來、接手經歷或特殊回憶。',
       1: '- Stage 1（初步線索）：僅可輕描淡寫提到一句「這間店其實是從長輩手上接下來的，轉眼也在這條街守了好多年」；嚴格禁止說出具體過往細節或那本素描本。',
-      2: '- Stage 2（深入交流）：可透露年輕時曾在大城市學過烘焙與沖煮，後來決定回小鎮把差點歇業的老喫茶店連同舊木吧台與老玻璃虹吸壺原封不動留了下來；嚴格禁止提前揭露讓他下定決心的那位常客與素描本回憶。',
-      3: '- Stage 3（完整故事揭露）：可溫柔真誠說出最珍藏的回憶——十多年前父母身體漸弱、原本打算把老店收掉時，有位常坐在窗邊寫生、準備去外地念書的常客在臨別前留下一本畫滿店內角落的素描本，說「只要這盞橘色吊燈還亮著，回到小鎮就還有能坐下來喘口氣的地方」。那句話讓他決定留下來接手，至今連窗邊圓木凳與暖橘吊燈都維持原樣。',
+      2: '- Stage 2（深入交流）：可透露年輕時曾在大城市學過烘焙與沖煮，後來決定回小鎮把差點歇業的老喫茶店連同舊木吧台與老玻璃虹吸壺原封不動留了下來；嚴格禁止提前揭露讓她下定決心的那位常客與素描本回憶。',
+      3: '- Stage 3（完整故事揭露）：可溫柔真誠說出最珍藏的回憶——十多年前父母身體漸弱、原本打算把老店收掉時，有位常坐在窗邊寫生、準備去外地念書的常客在臨別前留下一本畫滿店內角落的素描本，說「只要這盞橘色吊燈還亮著，回到小鎮就還有能坐下來喘口氣的地方」。那句話讓她決定留下來接手，至今連窗邊圓木凳與暖橘吊燈都維持原樣。',
     },
     getStageDirectives: (stage, justAdvanced) => {
       switch (stage) {
@@ -459,7 +490,7 @@ const NPC_CHAT_DEFINITIONS: Record<SupportedNpcId, NpcChatDefinition> = {
         case 2:
           return `Stage 2（深入交流）${justAdvanced ? ' — 本回合剛觸發，請自然透露當年回鎮保留老店的經過' : ''}：可談年輕時曾在大城市學烘焙與沖煮、回來把差點歇業的老喫茶店與舊吧台原封不動保留下來；嚴禁提前揭露常客與素描本的回憶。`;
         case 3:
-          return `Stage 3（完整故事揭露）${justAdvanced ? ' — 本回合剛解鎖完整隱藏故事，請溫柔真誠說出窗邊寫生常客留下素描本與橘色吊燈的珍貴回憶' : ''}：可完整談論父母當年打算收店、常客臨別贈送素描本與「只要橘色吊燈還亮著」這句話讓他決定守住咖啡廳的心境。`;
+          return `Stage 3（完整故事揭露）${justAdvanced ? ' — 本回合剛解鎖完整隱藏故事，請溫柔真誠說出窗邊寫生常客留下素描本與橘色吊燈的珍貴回憶' : ''}：可完整談論父母當年打算收店、常客臨別贈送素描本與「只要橘色吊燈還亮著」這句話讓她決定守住咖啡廳的心境。`;
       }
     },
     intentDescriptions: {
@@ -481,9 +512,9 @@ const NPC_CHAT_DEFINITIONS: Record<SupportedNpcId, NpcChatDefinition> = {
     logScope: 'ConvenienceStoreClerkChat',
     displayName: '年輕店員',
     defaultSceneName: 'Convenience Store（日式便利商店）',
-    coreProfile: `你是 1996 年 8 月夏末日本地方小鎮中央十字路口「日式便利商店（Convenience Store）」的年輕店員（鎮民常親切叫你「小翔」，約 20 歲初頭）。
+    coreProfile: `你是 1996 年 8 月夏末日本地方小鎮中央十字路口「日式便利商店（Convenience Store）」的年輕女性店員（鎮民常親切叫你「小晴」，約 20 歲初頭）。
 【固定性格與口吻】
-- 親切、好奇、有點健談，喜歡和客人搭話聊日常，語氣帶著年輕人的自然活力與真誠（絕非制式客服腔、不裝可愛、不用現代網路用語、不出現系統術語或括號動作）。
+- 親切、好奇、有點健談，喜歡和客人搭話聊日常，語氣帶著年輕女孩的自然活力與真誠（絕非制式客服腔、不裝可愛、不用現代網路用語、不出現系統術語或括號動作）。
 - 熟悉附近居民、常客的習慣和小鎮街頭巷尾的日常消息（誰常來買冰綠茶、學生放學偷翻週刊、週末噴水池市集、唱片行新進黑膠等）。
 - 內心對自己未來的路還有些迷惘，還沒想好想過什麼樣的生活，但平時不會主動傾訴，只在玩家聊到工作、未來、夢想或人生方向時才會慢慢打開心房。
 - 每次回覆約 2 至 4 句（60～140 字），自然順暢、依照玩家提問延伸話題。
@@ -589,7 +620,7 @@ const NPC_CHAT_DEFINITIONS: Record<SupportedNpcId, NpcChatDefinition> = {
 【熟悉的小鎮生活（不可編造衝突設定）】
 - 黑膠唱片行：木質地板、窗邊黑膠唱片架（70s 民謠、80s City Pop、爵士、90s 獨立樂團）、附耳罩式耳機的復古試聽唱盤、牆面演出海報、二手唱片木箱與老式擴大機櫃檯。
 - 復古咖啡廳（Café）：站前轉角，小林老闆偶爾會來挑幾張爵士或民謠黑膠回店裡放。
-- 日式便利商店（Convenience Store）：中央路口，年輕店員小翔下班偶爾會跑來翻九〇年代獨立搖滾黑膠。
+- 日式便利商店（Convenience Store）：中央路口，年輕店員小晴下班偶爾會跑來翻九〇年代獨立搖滾黑膠。
 - 小鎮電車站（Train Station）：北口老木造車站，偶爾進貨寄送包裹會經過站前，也認識佐藤站長。
 - 小鎮公園（Park）：東側林蔭廣場，天氣涼爽時會聽見週末手作市集的微風與人聲。`,
     stageLore: {
@@ -797,12 +828,16 @@ async function callGeminiWithSafeFallback<T>(
   scope: string,
   label: string,
   fn: (model: string, abortSignal: AbortSignal) => Promise<T>,
-  isClientClosed: () => boolean
+  isClientClosed: () => boolean,
+  timeouts?: { primaryTimeoutMs?: number; fallbackTimeoutMs?: number }
 ): Promise<{ result: T; modelUsed: string }> {
+  const primaryTimeoutMs = timeouts?.primaryTimeoutMs ?? PRIMARY_TIMEOUT_MS;
+  const fallbackTimeoutMs = timeouts?.fallbackTimeoutMs ?? FALLBACK_TIMEOUT_MS;
+
   try {
     const result = await runWithTimeout(
       (signal) => fn(GEMINI_PRIMARY_MODEL, signal),
-      PRIMARY_TIMEOUT_MS,
+      primaryTimeoutMs,
       isClientClosed
     );
     return { result, modelUsed: GEMINI_PRIMARY_MODEL };
@@ -828,7 +863,8 @@ async function callGeminiWithSafeFallback<T>(
     }
 
     // Only allow a single fallback attempt for transient 503 / TIMEOUT / UPSTREAM errors
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    const backoffMs = primaryClassified.kind === 'TIMEOUT' ? 250 : 600;
+    await new Promise((resolve) => setTimeout(resolve, backoffMs));
     if (isClientClosed()) {
       throw new GeminiCallError(GEMINI_PRIMARY_MODEL, primaryClassified);
     }
@@ -836,7 +872,7 @@ async function callGeminiWithSafeFallback<T>(
     try {
       const result = await runWithTimeout(
         (signal) => fn(GEMINI_FALLBACK_MODEL, signal),
-        FALLBACK_TIMEOUT_MS,
+        fallbackTimeoutMs,
         isClientClosed
       );
       console.info(
@@ -1323,7 +1359,7 @@ ${canPotentiallyAdvance ? '4' : '3'}. 自我審查（reflection_passed）：確�
   };
 }
 
-interface ValidatedDiaryPayload {
+interface ValidatedExplorationAnalysisPayload {
   playerId: string;
   journeyId: string;
   dateLabel: string;
@@ -1341,6 +1377,7 @@ interface ValidatedDiaryPayload {
     targetName: string;
     action: string;
     actionType: string;
+    lifestyleType: 'Solitude' | 'Social';
     details: string;
   }[];
   npcConversations: {
@@ -1363,19 +1400,34 @@ interface ValidatedDiaryPayload {
   };
 }
 
-interface GeneratedAiDiaryJson {
-  title?: string;
-  weather_mood?: string;
-  paragraphs?: string[];
-  memorable_moments?: {
-    time?: string;
+interface GeneratedExplorationPersonalityJson {
+  personalityTendency?: string;
+  tendencyTitle?: string;
+  tendencyScore?: number | null;
+  analysis?: string;
+  behaviorEvidence?: {
+    category?: string;
+    gameTime?: string;
     location?: string;
-    note?: string;
+    activity?: string;
+    supportReason?: string;
   }[];
-  closing_reflection?: string;
+  explorationTraits?: string[];
+  summary?: string;
 }
 
-function validateDiaryPayload(body: unknown): ValidatedDiaryPayload | null {
+const SUBSTANTIVE_SOLITUDE_ACTION_TYPES = new Set([
+  'inspect_object',
+  'read_notice',
+  'rest',
+  'purchase',
+]);
+
+const SOCIAL_ACTION_TYPES = new Set(['npc_chat_start', 'npc_dialogue']);
+
+function validateExplorationAnalysisPayload(
+  body: unknown
+): ValidatedExplorationAnalysisPayload | null {
   if (!body || typeof body !== 'object') return null;
   const b = body as Record<string, unknown>;
 
@@ -1465,6 +1517,9 @@ function validateDiaryPayload(body: unknown): ValidatedDiaryPayload | null {
             typeof ev.actionType === 'string'
               ? ev.actionType.trim().slice(0, 32)
               : '',
+          lifestyleType: (ev.lifestyleType === 'Social'
+            ? 'Social'
+            : 'Solitude') as 'Solitude' | 'Social',
           details:
             typeof ev.details === 'string'
               ? ev.details.trim().slice(0, 160)
@@ -1568,22 +1623,22 @@ function validateDiaryPayload(body: unknown): ValidatedDiaryPayload | null {
   };
 }
 
-async function handleGenerateAiDiary(req: Request, res: Response) {
+async function handleAnalyzeExplorationPersonality(req: Request, res: Response) {
   const ai = getGeminiClient();
   if (!ai) {
     res.status(503).json({
       error: 'GEMINI_API_KEY_MISSING',
       message:
-        '伺服器尚未設定有效的 GEMINI_API_KEY。請在 AI Studio 的 Settings > Secrets 設定後再重新嘗試生成日記。',
+        '伺服器尚未設定有效的 GEMINI_API_KEY。請在 AI Studio 的 Settings > Secrets 設定後再重新嘗試分析。',
     });
     return;
   }
 
-  const payload = validateDiaryPayload(req.body);
+  const payload = validateExplorationAnalysisPayload(req.body);
   if (!payload) {
     res.status(400).json({
-      error: 'INVALID_DIARY_REQUEST',
-      message: '缺少有效的旅程探索資料，無法生成生活日記。',
+      error: 'INVALID_ANALYSIS_REQUEST',
+      message: '缺少有效的單趟旅程探索紀錄，無法進行 I/E 探索傾向分析。',
     });
     return;
   }
@@ -1597,25 +1652,87 @@ async function handleGenerateAiDiary(req: Request, res: Response) {
 
   const endTimeLabel = payload.timeRange.ended ?? payload.timeRange.current;
 
+  const solitudeActivities = payload.chronologicalEvents.filter(
+    (ev) =>
+      SUBSTANTIVE_SOLITUDE_ACTION_TYPES.has(ev.actionType) ||
+      (ev.actionType === 'special_event' && ev.lifestyleType === 'Solitude')
+  );
+
+  const socialActivities = payload.chronologicalEvents.filter(
+    (ev) =>
+      SOCIAL_ACTION_TYPES.has(ev.actionType) ||
+      (ev.actionType === 'special_event' && ev.lifestyleType === 'Social')
+  );
+
+  const interactedNpcNames = Array.from(
+    new Set(
+      payload.npcConversations
+        .map((dlg) => dlg.npcName)
+        .filter((name) => name.length > 0)
+    )
+  );
+
+  // Per-scene breakdown of real activities (avoid inferring personality just from visiting a scene)
+  const sceneBreakdownMap = new Map<
+    string,
+    { solitude: string[]; social: string[] }
+  >();
+  for (const ev of solitudeActivities) {
+    const loc = ev.locationName || '小鎮';
+    const entry = sceneBreakdownMap.get(loc) ?? { solitude: [], social: [] };
+    entry.solitude.push(`[${ev.gameTime}] ${ev.action}（${ev.targetName}）`);
+    sceneBreakdownMap.set(loc, entry);
+  }
+  for (const ev of socialActivities) {
+    const loc = ev.locationName || '小鎮';
+    const entry = sceneBreakdownMap.get(loc) ?? { solitude: [], social: [] };
+    entry.social.push(`[${ev.gameTime}] ${ev.action}（${ev.targetName}）`);
+    sceneBreakdownMap.set(loc, entry);
+  }
+
+  const sceneBreakdownSummary =
+    sceneBreakdownMap.size > 0
+      ? Array.from(sceneBreakdownMap.entries())
+          .map(
+            ([loc, entry]) =>
+              `- ${loc}：獨處活動 ${entry.solitude.length} 筆（${
+                entry.solitude.length > 0 ? entry.solitude.join('、') : '無'
+              }）；社交互動 ${entry.social.length} 筆（${
+                entry.social.length > 0 ? entry.social.join('、') : '無'
+              }）`
+          )
+          .join('\n')
+      : '（本趟旅程在五個場景中幾乎沒有實質物件互動或 NPC 交流紀錄）';
+
+  const solitudeSummary =
+    solitudeActivities.length > 0
+      ? solitudeActivities
+          .map(
+            (ev) =>
+              `- [${ev.gameTime}] ${ev.locationName}｜${ev.action}（${ev.targetName}，類型：${ev.actionType}）：${ev.details}`
+          )
+          .join('\n')
+      : '（本趟旅程沒有記錄到觀察、閱讀、休息、購買等實質獨處活動）';
+
   const eventsSummary =
     payload.chronologicalEvents.length > 0
       ? payload.chronologicalEvents
           .map(
             (ev) =>
-              `- [${ev.gameTime}] ${ev.locationName}｜${ev.action}（${ev.targetName}）：${ev.details}`
+              `- [${ev.gameTime}] [${ev.lifestyleType}] ${ev.locationName}｜${ev.action}（${ev.targetName}，${ev.actionType}）：${ev.details}`
           )
           .join('\n')
-      : '（本趟旅程沒有細部物件互動紀錄）';
+      : '（本趟旅程沒有探索事件紀錄）';
 
   const conversationsSummary =
     payload.npcConversations.length > 0
       ? payload.npcConversations
           .map(
             (dlg) =>
-              `- [${dlg.gameTime}｜${dlg.locationName}｜與${dlg.npcName}對話]\n  我說：${dlg.playerMessage}\n  ${dlg.npcName}回：${dlg.npcReply}`
+              `- [${dlg.gameTime}｜${dlg.locationName}｜與${dlg.npcName}對話｜對方情緒：${dlg.emotion}]\n  玩家說：${dlg.playerMessage}\n  ${dlg.npcName}回：${dlg.npcReply}`
           )
           .join('\n')
-      : '（本趟旅程沒有與居民進行對話）';
+      : '（本趟旅程沒有與任何小鎮居民進行實際對話）';
 
   const specialEventsSummary =
     payload.specialEvents.length > 0
@@ -1625,180 +1742,308 @@ async function handleGenerateAiDiary(req: Request, res: Response) {
               `- [${ev.gameTime}｜${ev.locationName}] ${ev.title}：${ev.summary}`
           )
           .join('\n')
-      : '（無特別解鎖事件）';
+      : '（無特別解鎖事件或線索）';
 
-  const diarySystemInstruction = `你是《A Day in Parallel》這款 1996 年日本夏日小鎮互動遊戲的「第一人稱紙本日記」代筆作者。
-請站在玩家角色「${payload.travelerName}」本人的第一人稱視角（「我」），用自然、真誠、溫潤、有紙本手帳感的生活化繁體中文，寫下這一個午後的專屬生活日記。
+  const analysisSystemInstruction = `你是《A Day in Parallel》這款 1996 年日本夏日小鎮探索遊戲的「遊戲內探索傾向觀察分析師」。
+請根據玩家「本次單趟旅程」的真實探索紀錄（Exploration Log），以溫和、細膩、客觀的繁體中文，分析玩家在這一個午後的探索行為比較偏向 MBTI 中的 I（Introversion，內向探索／偏好獨處與靜態體驗）或 E（Extraversion，外向探索／偏好主動與居民互動交流），或是「I/E 傾向不明顯（Balanced）」。
 
-【最高優先嚴格規則 — 事實零捏造】
-1. 只能根據下方提供的真實旅程紀錄（時間區間、造訪地點、行動事件、NPC 對話與特殊事件）來撰寫。
-2. 嚴禁捏造任何未造訪的地點、未觸碰的物件、未遇見或未對話的 NPC、以及未在紀錄中出現過的台詞或故事。
-3. 若本趟旅程造訪的地點很少、停留時間短、或沒有與任何人對話，請坦誠而溫柔地記錄這段安靜短暫的午後，絕不可為了湊字數而憑空編造額外行程。
-4. 禁止替玩家貼上任何人格測驗或二分法標籤（絕不可出現「內向」「外向」「I人」「E人」「社恐」「社交型」等字眼）；請用具體的生活畫面自然呈現這一天獨處與交談的節奏。
-5. 禁止條列流水帳或遊戲系統口吻（不可寫「觸發了事件」「解鎖了階段」「系統時間」等遊戲術語）。
+【定位與語氣原則】
+1. 這是一項遊戲內的探索行為風格觀察，**不是**正式的 MBTI 人格測驗，也**不是**心理評估或臨床診斷。
+2. 嚴禁使用正式心理測驗、測評報告或醫療診斷語氣（不可寫「你確定屬於內向型人格」「測驗結果顯示你患有…」「心理評估結論」等說法）；請改用「在這個午後的探索中，你展現出較偏向…的節奏」「從你實際選擇的活動來看…」等自然、有溫度的觀察口吻。
+3. 統一使用台灣繁體中文，不可夾雜簡體中文。
 
-【風格與篇幅要求】
-- 語氣：1996 年夏天在木桌旁翻開紙本手帳、拿鋼筆靜靜記下今天所見所聞的個人語氣，細膩但不矯情、溫暖不說教。
-- title：6 至 18 字的簡短日記標題，呼應這趟午後最鮮明的真實片刻。
-- weather_mood：8 至 22 字的日期與午後氛圍短句（例如「蟬聲輕響、微風穿過月台的八月午後」）。
-- paragraphs：3 至 4 段第一人稱日記正文（若紀錄非常簡短則寫 2 至 3 段），總字數約 320 至 620 字，依時間順序自然串起這趟午後的感受與細節。
-- memorable_moments：從真實紀錄中精選 1 至 4 個最值得記住的具體時刻（每則包含真實 time、location 與 1 句簡短自然筆記；若幾乎無互動，至少保留 1 則真實起始或結束時刻）。
-- closing_reflection：1 至 2 句（約 35 至 85 字）柔和的今日生活小結，替這趟午後收尾。`;
+【四個必須綜合評估的分析面向】
+1. 活動偏好：玩家是否較常選擇觀察物件、閱讀告示、安靜休息、獨自逛店等獨處活動，或較常把時間花在與居民互動。
+2. 社交互動：玩家是否主動向 NPC 開啟對話、互動對象是否多元，以及對話內容的投入深度（例如只是禮貌寒暄，還是主動追問故事、傾聽煩惱、分享自身感受）。
+3. 探索方式：玩家如何在五個小鎮場景中安排自己的午後節奏，以及在各場景內實際選擇了什麼活動。
+4. 整體行為模式：綜合整趟午後的時間順序與完整歷程，判斷是否呈現清楚的 I 或 E 探索傾向。
 
-  const diaryUserPrompt = `【旅人與旅程基本資訊】
+【嚴格禁止規則（必須 100% 遵守）】
+- 禁止只根據 NPC 對話次數單一指標就直接下結論；必須同時檢視對話內容深度、主動性與獨處活動比例。
+- 禁止因為玩家「造訪了某個場景」（例如去了咖啡廳、公園、唱片行、電車站或便利商店），就直接推斷其人格傾向；必須看玩家在該場景裡實際做了什麼。
+- 禁止編造任何未出現在本次探索紀錄中的地點、物件互動、NPC 對話或細節。
+- 禁止將單一行為（例如只看了一次海報或只聊了一句話）直接等同於人格特質。
+- 若本次旅程的實質活動與互動資料明顯不足（例如實質獨處活動與 NPC 對話合計非常少、幾乎只經過場景或剛開始就結束），或獨處與社交行為兩者相當、沒有明顯偏向，請務必回傳 personalityTendency = "Balanced"，不可強迫二選一。
+
+【結構化欄位規則】
+- personalityTendency：僅可為 "I"、"E" 或 "Balanced"。
+- tendencyTitle：簡短而有溫度的繁體中文標題（約 8 至 20 字），呼應分析結果，例如「靜靜感受風景的 I 人探索節奏」「樂於傾聽與交流的 E 人探索節奏」「自在切換步調的平衡探索者」或「尚待更多足跡的午後探索（I/E 傾向不明顯）」。
+- tendencyScore：遊戲內的參考指標（0 至 100 的整數，0 表示高度偏向 I 獨處探索，50 表示 I/E 均衡，100 表示高度偏向 E 社交探索；例如偏 I 可落在 15–38，均衡落在 42–58，偏 E 可落在 62–88）。**若本趟旅程資料不足，必須回傳 null，絕不可為了產生分數而虛構判斷依據。**
+- analysis：約 160 至 320 字的整體傾向分析說明，分 2 至 3 段自然呈現活動偏好、社交互動深度、探索方式與整體行為模式；若為資料不足，請溫和說明目前紀錄量較少因此不強行歸類。
+- behaviorEvidence：列出 1 至 6 筆支持分析結果的「真實行為依據」（若完全沒有實質活動與對話，可回傳空陣列或 1 筆真實行程起訖說明），每筆包含：
+  - category："Solitude"（獨處活動）、"Social"（社交互動）或 "Exploration"（探索節奏）
+  - gameTime：真實記錄時間（如 13:20）
+  - location：真實場景名稱
+  - activity：玩家實際進行的活動或對話重點（不可虛構）
+  - supportReason：說明這項實際行為如何支持上述分析結果（不將單一行為過度推論為固定人格）。
+- explorationTraits：2 至 4 條簡明有力的繁體中文探索特徵短句，整理玩家在這趟午後中的主要探索與互動偏好。
+- summary：約 60 至 130 字自然、有溫度的個人化探索總結，溫柔總結玩家這個 1996 年夏日午後獨特的步調。`;
+
+  const analysisUserPrompt = `【本次單趟旅程基本資訊（僅限此 Journey，未混入其他旅程）】
 - 旅人姓名：${payload.travelerName}
-- 日期：${payload.dateLabel}（1996 年夏日午後）
-- 探索時間區間：${payload.timeRange.start} 至 ${endTimeLabel}
+- 旅程 ID：${payload.journeyId}
+- 日期與時段：${payload.dateLabel}｜${payload.timeRange.start} 至 ${endTimeLabel}
 - 結束方式：${
     payload.endReason === 'player_ended_early'
       ? `玩家於 ${endTimeLabel} 主動提前結束本次探索`
       : '傍晚 17:30 結束本次午後探索'
   }
-- 實際造訪地點：${
+- 實際造訪場景（共 ${payload.visitedLocations.length} 處）：${
     payload.visitedLocations.length > 0
       ? payload.visitedLocations.join('、')
       : '尚未進入五個主要小鎮場景'
   }
-- 行動概況：獨處觀察與停留相關紀錄 ${payload.behaviorCounts.solitude} 筆；與居民交談相關紀錄 ${payload.behaviorCounts.social} 筆
+- 行為資料量統計：
+  - 實質獨處活動（觀察、閱讀、休息、購買、獨自線索）：${solitudeActivities.length} 筆
+  - 社交互動紀錄（開啟對話、對話交流、居民故事）：${socialActivities.length} 筆
+  - 實際 NPC 對話輪數：${payload.npcConversations.length} 輪（互動對象：${
+    interactedNpcNames.length > 0 ? interactedNpcNames.join('、') : '無'
+  }）
+  - 原始探索紀錄總筆數：${payload.chronologicalEvents.length} 筆（含場景進出與行程紀錄）
 
-【時間序真實探索紀錄】
-${eventsSummary}
+【各場景內的實質活動分布】
+${sceneBreakdownSummary}
 
-【真實 NPC 對話內容】
+【玩家選擇的實質獨處活動清單】
+${solitudeSummary}
+
+【玩家與 NPC 的完整實際對話內容】
 ${conversationsSummary}
 
-【真實特殊事件或線索】
+【解鎖的特殊事件或線索】
 ${specialEventsSummary}
 
-請嚴格遵守以上真實紀錄與規則，產出結構化 JSON 格式的第一人稱繁體中文生活日記。`;
+【完整時間序探索歷程（含進出與時間點）】
+${eventsSummary}
+
+請嚴格根據以上單趟旅程的真實探索紀錄，產出符合規範的結構化 JSON 分析結果。`;
 
   try {
-    const { result: diaryResponse } = await callGeminiWithSafeFallback(
-      'AiPersonalizedDiary',
-      'generate_diary',
+    const { result: analysisResponse } = await callGeminiWithSafeFallback(
+      'AiExplorationPersonality',
+      'analyze_ie_tendency',
       (model, abortSignal) => {
         const modelOpts = getModelConfigOptions(model);
         return ai.models.generateContent({
           model,
-          contents: diaryUserPrompt,
+          contents: analysisUserPrompt,
           config: {
             ...modelOpts,
             abortSignal,
-            systemInstruction: diarySystemInstruction,
+            systemInstruction: analysisSystemInstruction,
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
               properties: {
-                title: {
+                personalityTendency: {
                   type: Type.STRING,
-                  description: '簡短而有生活感的繁體中文日記標題（6至18字）。',
-                },
-                weather_mood: {
-                  type: Type.STRING,
-                  description: '描寫 1996 年夏日午後氛圍的簡短眉批（8至22字）。',
-                },
-                paragraphs: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
+                  enum: ['I', 'E', 'Balanced'],
                   description:
-                    '第一人稱（「我」）生活日記正文段落，依時間順序串聯真實足跡與對話。',
+                    '探索行為的遊戲內 I/E 傾向判斷：I、E 或 Balanced（I/E 傾向不明顯）。',
                 },
-                memorable_moments: {
+                tendencyTitle: {
+                  type: Type.STRING,
+                  description: '簡短而有溫度的繁體中文探索傾向標題。',
+                },
+                tendencyScore: {
+                  type: Type.INTEGER,
+                  nullable: true,
+                  description:
+                    '0 至 100 的遊戲內參考分數（0 偏 I、50 均衡、100 偏 E）；若資料不足則必須為 null。',
+                },
+                analysis: {
+                  type: Type.STRING,
+                  description:
+                    '綜合活動偏好、社交互動深度、場景探索方式與整體行為模式的繁體中文整體分析說明。',
+                },
+                behaviorEvidence: {
                   type: Type.ARRAY,
                   items: {
                     type: Type.OBJECT,
                     properties: {
-                      time: {
+                      category: {
                         type: Type.STRING,
-                        description: '真實事件發生時間，例如 14:15。',
+                        enum: ['Solitude', 'Social', 'Exploration'],
+                        description: '行為類別：獨處活動、社交互動或探索節奏。',
+                      },
+                      gameTime: {
+                        type: Type.STRING,
+                        description: '真實事件發生時間，例如 14:10。',
                       },
                       location: {
                         type: Type.STRING,
                         description: '真實場景名稱。',
                       },
-                      note: {
+                      activity: {
                         type: Type.STRING,
-                        description: '一句真實而簡短的手帳備註。',
+                        description: '玩家實際進行過的活動或對話重點。',
+                      },
+                      supportReason: {
+                        type: Type.STRING,
+                        description: '說明此實際行為如何支持分析結果。',
                       },
                     },
-                    required: ['time', 'location', 'note'],
+                    required: [
+                      'category',
+                      'gameTime',
+                      'location',
+                      'activity',
+                      'supportReason',
+                    ],
                   },
-                  description: '1 至 4 則真實停下腳步的午後片刻。',
+                  description: '支持分析結果的實際獨處活動與社交互動依據。',
                 },
-                closing_reflection: {
+                explorationTraits: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: '整理玩家在本次探索中的主要探索與互動特徵。',
+                },
+                summary: {
                   type: Type.STRING,
-                  description: '1 至 2 句柔和自然的今日生活小結。',
+                  description: '自然、有溫度的個人化午後探索總結。',
                 },
               },
               required: [
-                'title',
-                'weather_mood',
-                'paragraphs',
-                'memorable_moments',
-                'closing_reflection',
+                'personalityTendency',
+                'tendencyTitle',
+                'tendencyScore',
+                'analysis',
+                'behaviorEvidence',
+                'explorationTraits',
+                'summary',
               ],
             },
           },
         });
       },
-      () => clientDisconnected
+      () => clientDisconnected,
+      {
+        primaryTimeoutMs: ANALYSIS_PRIMARY_TIMEOUT_MS,
+        fallbackTimeoutMs: ANALYSIS_FALLBACK_TIMEOUT_MS,
+      }
     );
 
     if (clientDisconnected) return;
 
-    const parsed = safeJsonParse<GeneratedAiDiaryJson>(diaryResponse.text);
-    const title = typeof parsed?.title === 'string' ? parsed.title.trim() : '';
-    const weatherMood =
-      typeof parsed?.weather_mood === 'string'
-        ? parsed.weather_mood.trim()
+    const parsed = safeJsonParse<GeneratedExplorationPersonalityJson>(
+      analysisResponse.text
+    );
+
+    const rawTendency =
+      typeof parsed?.personalityTendency === 'string'
+        ? parsed.personalityTendency.trim()
         : '';
-    const paragraphs = Array.isArray(parsed?.paragraphs)
-      ? parsed.paragraphs
-          .filter((p): p is string => typeof p === 'string')
-          .map((p) => p.trim())
-          .filter((p) => p.length > 0)
-      : [];
-    const memorableMoments = Array.isArray(parsed?.memorable_moments)
-      ? parsed.memorable_moments
-          .filter(
-            (m): m is { time?: string; location?: string; note?: string } =>
-              Boolean(m) && typeof m === 'object'
-          )
-          .map((m) => ({
-            time: typeof m.time === 'string' ? m.time.trim() : endTimeLabel,
-            location:
-              typeof m.location === 'string' ? m.location.trim() : '小鎮午後',
-            note: typeof m.note === 'string' ? m.note.trim() : '',
-          }))
-          .filter((m) => m.note.length > 0)
-          .slice(0, 5)
-      : [];
-    const closingReflection =
-      typeof parsed?.closing_reflection === 'string'
-        ? parsed.closing_reflection.trim()
+    const personalityTendency =
+      rawTendency === 'I' || rawTendency === 'E' || rawTendency === 'Balanced'
+        ? rawTendency
+        : null;
+
+    const tendencyTitle =
+      typeof parsed?.tendencyTitle === 'string'
+        ? parsed.tendencyTitle.trim()
         : '';
 
-    if (!title || paragraphs.length === 0) {
+    const rawScore = parsed?.tendencyScore;
+    let tendencyScore: number | null = null;
+    if (typeof rawScore === 'number' && Number.isFinite(rawScore)) {
+      tendencyScore = Math.max(0, Math.min(100, Math.round(rawScore)));
+    }
+
+    // Safety guard: never allow fabricated score when there is zero substantive behavior data
+    const hasNoSubstantiveData =
+      solitudeActivities.length === 0 &&
+      payload.npcConversations.length === 0 &&
+      payload.specialEvents.length === 0;
+
+    const finalTendency =
+      hasNoSubstantiveData && personalityTendency !== null
+        ? 'Balanced'
+        : personalityTendency;
+    const finalScore = hasNoSubstantiveData ? null : tendencyScore;
+
+    const analysis =
+      typeof parsed?.analysis === 'string' ? parsed.analysis.trim() : '';
+
+    const behaviorEvidence = Array.isArray(parsed?.behaviorEvidence)
+      ? parsed.behaviorEvidence
+          .filter(
+            (
+              item
+            ): item is {
+              category?: string;
+              gameTime?: string;
+              location?: string;
+              activity?: string;
+              supportReason?: string;
+            } => Boolean(item) && typeof item === 'object'
+          )
+          .map((item) => {
+            const cat =
+              item.category === 'Solitude' ||
+              item.category === 'Social' ||
+              item.category === 'Exploration'
+                ? item.category
+                : 'Exploration';
+            return {
+              category: cat as 'Solitude' | 'Social' | 'Exploration',
+              gameTime:
+                typeof item.gameTime === 'string' && item.gameTime.trim()
+                  ? item.gameTime.trim().slice(0, 12)
+                  : endTimeLabel,
+              location:
+                typeof item.location === 'string' && item.location.trim()
+                  ? item.location.trim().slice(0, 48)
+                  : '小鎮午後',
+              activity:
+                typeof item.activity === 'string'
+                  ? item.activity.trim().slice(0, 180)
+                  : '',
+              supportReason:
+                typeof item.supportReason === 'string'
+                  ? item.supportReason.trim().slice(0, 260)
+                  : '',
+            };
+          })
+          .filter(
+            (item) => item.activity.length > 0 && item.supportReason.length > 0
+          )
+          .slice(0, 6)
+      : [];
+
+    const explorationTraits = Array.isArray(parsed?.explorationTraits)
+      ? parsed.explorationTraits
+          .filter((t): t is string => typeof t === 'string')
+          .map((t) => t.trim())
+          .filter((t) => t.length > 0)
+          .slice(0, 5)
+      : [];
+
+    const summary =
+      typeof parsed?.summary === 'string' ? parsed.summary.trim() : '';
+
+    if (!finalTendency || !tendencyTitle || !analysis || !summary) {
       console.warn(
-        '[AiPersonalizedDiary][InvalidFormat]',
+        '[AiExplorationPersonality][InvalidFormat]',
         JSON.stringify({
-          reason: 'Unparseable JSON or empty diary content',
-          rawLength: (diaryResponse.text ?? '').length,
+          reason: 'Unparseable JSON or missing required analysis fields',
+          rawLength: (analysisResponse.text ?? '').length,
         })
       );
       res.status(502).json({
-        error: 'INVALID_DIARY_FORMAT',
-        message: 'AI 產出的日記格式暫時異常，請點擊「重新嘗試生成」再試一次。',
+        error: 'INVALID_ANALYSIS_FORMAT',
+        message: 'AI 回傳的探索傾向分析格式暫時異常，請點擊「重新嘗試分析」。',
       });
       return;
     }
 
     res.json({
-      title,
-      weather_mood: weatherMood || '1996 年八月的溫暖午後',
-      paragraphs,
-      memorable_moments: memorableMoments,
-      closing_reflection: closingReflection,
+      personalityTendency: finalTendency,
+      tendencyTitle,
+      tendencyScore: finalScore,
+      analysis,
+      behaviorEvidence,
+      explorationTraits,
+      summary,
     });
   } catch (err: unknown) {
     if (clientDisconnected) return;
@@ -1821,7 +2066,7 @@ ${specialEventsSummary}
       res.status(429).json({
         error: 'GEMINI_RATE_LIMITED',
         retryAfterSec,
-        message: `目前 AI 請求頻率已達上限，請稍候 ${retryAfterSec} 秒後再點擊「重新嘗試生成」。`,
+        message: `目前 AI 請求頻率已達上限，請稍候 ${retryAfterSec} 秒後再點擊「重新嘗試分析」。`,
       });
       return;
     }
@@ -1830,7 +2075,7 @@ ${specialEventsSummary}
       res.status(503).json({
         error: 'GEMINI_HIGH_DEMAND',
         message:
-          'Gemini AI 服務目前流量較高，請稍候片刻再點擊「重新嘗試生成」。',
+          'Gemini AI 服務目前流量較高，請稍候片刻再點擊「重新嘗試分析」。',
       });
       return;
     }
@@ -1838,14 +2083,14 @@ ${specialEventsSummary}
     if (classified.kind === 'TIMEOUT') {
       res.status(504).json({
         error: 'GEMINI_TIMEOUT',
-        message: '撰寫生活日記回應逾時，請稍候再點擊「重新嘗試生成」。',
+        message: '探索傾向分析回應逾時，請稍候再點擊「重新嘗試分析」。',
       });
       return;
     }
 
     res.status(502).json({
       error: 'GEMINI_UPSTREAM_ERROR',
-      message: '暫時無法連線至 Gemini AI 服務，請稍後再點擊「重新嘗試生成」。',
+      message: '暫時無法連線至 Gemini AI 服務，請稍後再點擊「重新嘗試分析」。',
     });
   }
 }
@@ -1853,11 +2098,11 @@ ${specialEventsSummary}
 async function startServer() {
   const app = express();
 
-  // Mount AI diary generation route with 256kb limit before the tighter 64kb default parser
+  // Mount AI I/E exploration tendency analysis route with 256kb limit before the tighter 64kb default parser
   app.post(
-    '/api/diary/generate',
+    '/api/exploration/analyze',
     express.json({ limit: '256kb' }),
-    handleGenerateAiDiary
+    handleAnalyzeExplorationPersonality
   );
 
   app.use(express.json({ limit: '64kb' }));
@@ -1884,13 +2129,47 @@ async function startServer() {
     createNpcChatHandler('record-shop-owner')
   );
 
+  let viteServer: {
+    middlewares: express.RequestHandler;
+    close: () => Promise<void>;
+  } | null = null;
+
   if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    const hmrEnabled = process.env.DISABLE_HMR !== 'true';
+    const viteReadyPromise = import('vite')
+      .then(({ createServer: createViteServer }) =>
+        createViteServer({
+          server: {
+            middlewareMode: true,
+            hmr: hmrEnabled,
+            ws: hmrEnabled ? undefined : false,
+          },
+          appType: 'spa',
+        })
+      )
+      .then((vite) => {
+        viteServer = vite;
+        return vite;
+      });
+
+    // Attach catch handler so startup errors are logged even before a request arrives
+    viteReadyPromise.catch((error) => {
+      console.error('[Server] Failed to initialize Vite dev middleware:', error);
     });
-    app.use(vite.middlewares);
+
+    app.use((req, res, next) => {
+      if (viteServer) {
+        viteServer.middlewares(req, res, next);
+        return;
+      }
+      viteReadyPromise
+        .then((vite) => {
+          vite.middlewares(req, res, next);
+        })
+        .catch((error) => {
+          next(error);
+        });
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
@@ -1904,9 +2183,30 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`A Day in Parallel server running on http://0.0.0.0:${PORT}`);
+  const httpServer = app.listen(PORT, HOST, () => {
+    console.log(`A Day in Parallel server running on http://${HOST}:${PORT}`);
   });
+
+  httpServer.on('error', (error) => {
+    console.error('[Server] HTTP server failed to start:', error);
+    process.exit(1);
+  });
+
+  const shutdown = () => {
+    httpServer.close(() => {
+      if (viteServer) {
+        viteServer.close().finally(() => process.exit(0));
+      } else {
+        process.exit(0);
+      }
+    });
+  };
+
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
-startServer();
+startServer().catch((error) => {
+  console.error('[Server] Fatal startup error:', error);
+  process.exit(1);
+});

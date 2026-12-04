@@ -1,24 +1,25 @@
 import { TOWN_LOCATIONS } from '../data/townLocations';
 import {
-  AiDiaryInputPayload,
   CharacterProfile,
+  ExplorationAnalysisInputPayload,
   ExplorationLogState,
 } from '../types/game';
 import { derivePlayerId } from '../hooks/useCharacterProfile';
 
 /**
  * Builds a unified, chronological JSON payload strictly scoped to a single
- * playerId + journeyId, ready for future Gemini API first-person diary generation.
+ * playerId + journeyId for Gemini API I/E exploration tendency analysis.
  *
+ * - Preserves full solitude activities, scene transitions, special events, and
+ *   proactive NPC interactions with lifestyleType tags.
  * - Keeps full NPC Q&A inside `npcConversations` keyed by `dialogueId`.
- * - Links `chronologicalEvents` via `dialogueId` without duplicating full text blobs.
- * - Intentionally excludes personality labels (no I/E categorization).
+ * - Strictly isolates data to the single requested Journey without mixing history.
  */
-export function buildAiDiaryInputPayload(params: {
+export function buildExplorationAnalysisPayload(params: {
   character: CharacterProfile;
   explorationLog: ExplorationLogState;
   currentGameTime: string;
-}): AiDiaryInputPayload {
+}): ExplorationAnalysisInputPayload {
   const { character, explorationLog, currentGameTime } = params;
 
   const locationNameMap = new Map(

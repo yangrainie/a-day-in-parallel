@@ -7,6 +7,7 @@ import {
   CAFE_VINYL_TRACKS,
   CafeBookItem,
   CafeCounterDrink,
+  CafeMenuItem,
   CafeObjectId,
   CafeVinylTrack,
 } from '../data/cafeData';
@@ -37,9 +38,8 @@ interface CafeSceneScreenProps {
   isJourneyEnded: boolean;
   settings: GameSettings;
   storyState: StationMasterStoryState;
-  hasDiaryEntry: boolean;
   onUpdateStoryState: (next: StationMasterStoryState) => void;
-  onUnlockHiddenStory: () => boolean;
+  onUnlockHiddenStory: () => void;
   onRecordObjectInteraction: (params: {
     targetId: string;
     targetName: string;
@@ -57,7 +57,6 @@ interface CafeSceneScreenProps {
     npcReply: string;
     emotion: NpcEmotion;
   }) => void;
-  onOpenDiary: () => void;
   onAdvanceTime: (deltaMinutes: number) => void;
   onBackToMap: () => void;
   onOpenMenu: () => void;
@@ -69,13 +68,11 @@ export function CafeSceneScreen({
   isJourneyEnded,
   settings,
   storyState,
-  hasDiaryEntry,
   onUpdateStoryState,
   onUnlockHiddenStory,
   onRecordObjectInteraction,
   onRecordNpcChatStart,
   onRecordNpcDialogue,
-  onOpenDiary,
   onAdvanceTime,
   onBackToMap,
   onOpenMenu,
@@ -92,6 +89,7 @@ export function CafeSceneScreen({
   const [activeVinylId, setActiveVinylId] = useState<string>(
     CAFE_VINYL_TRACKS[0].id
   );
+  const [orderedMenuItemIds, setOrderedMenuItemIds] = useState<string[]>([]);
   const [orderedDrinkIds, setOrderedDrinkIds] = useState<string[]>([]);
   const [lastActivityNote, setLastActivityNote] = useState<string | null>(null);
   const [imgError, setImgError] = useState(false);
@@ -282,6 +280,31 @@ export function CafeSceneScreen({
     });
   };
 
+  const handleOrderMenuItem = (item: CafeMenuItem) => {
+    if (isTimeLocked) {
+      setLastActivityNote('今日探索已結束，無法再進行會推進時間的互動。');
+      return;
+    }
+    const nextMinutes = Math.min(
+      END_GAME_TIME_MINUTES,
+      gameTimeMinutes + item.timeCostMinutes
+    );
+    const nextTime = formatGameTime(nextMinutes);
+    const isDrink = item.category === 'coffee';
+    onRecordObjectInteraction({
+      targetId: `cafe-menu-${item.id}`,
+      targetName: '黑板菜單',
+      action: isDrink ? '點選黑板飲料' : '點選黑板餐點',
+      actionType: 'purchase',
+      details: `在咖啡廳黑板菜單點了「${item.name}」（¥${item.priceYen}・${item.tag}），消耗 ${item.timeCostMinutes} 分鐘至 ${nextTime}。`,
+    });
+    onAdvanceTime(item.timeCostMinutes);
+    setOrderedMenuItemIds((prev) => [...prev, item.id]);
+    setLastActivityNote(
+      `${character.name} 在咖啡廳享用了「${item.name}」（消耗 ${item.timeCostMinutes} 分鐘，現在時間 ${nextTime}）。`
+    );
+  };
+
   const handleOrderDrink = (drink: CafeCounterDrink) => {
     if (isTimeLocked) {
       setLastActivityNote('今日探索已結束，無法再進行會推進時間的互動。');
@@ -464,7 +487,7 @@ export function CafeSceneScreen({
                   </span>
                 </p>
                 <p className="font-mono text-[10px] font-medium text-[#556B4E]">
-                  點擊自由對話（不消耗時間）
+                  點擊自由對話（每則訊息 +5 分鐘）
                 </p>
               </div>
             </div>
@@ -612,7 +635,7 @@ export function CafeSceneScreen({
                   咖啡廳老闆
                 </span>
                 <span>
-                  經營這間老喫茶店多年的親切老闆，點擊可與他自由聊天（不消耗時間）
+                  經營這間老喫茶店多年的親切老闆，點擊可與她自由聊天（每則訊息 +5 分鐘）
                 </span>
               </>
             ) : hoveredHotspot ? (
@@ -700,8 +723,10 @@ export function CafeSceneScreen({
           reducedMotion={settings.reducedMotion}
           windowSitCount={windowSitCount}
           activeVinylId={activeVinylId}
+          orderedMenuItemIds={orderedMenuItemIds}
           orderedDrinkIds={orderedDrinkIds}
           onSitByWindow={handleSitByWindow}
+          onOrderMenuItem={handleOrderMenuItem}
           onSelectVinyl={handleSelectVinyl}
           onListenVinyl={handleListenVinyl}
           onReadBook={handleReadBook}
@@ -710,20 +735,16 @@ export function CafeSceneScreen({
         />
       )}
 
-      {/* Cafe Owner AI Free-Form Chat Modal (Unchanged zero-time NPC chat) */}
+      {/* Cafe Owner AI Free-Form Chat Modal (+5 minutes per message) */}
       {isChatOpen && (
         <CafeOwnerChatModal
           playerName={character.name}
           gameTime={formatGameTime(gameTimeMinutes)}
           storyState={storyState}
-          hasDiaryEntry={hasDiaryEntry}
           onUpdateStoryState={onUpdateStoryState}
           onRecordNpcDialogue={onRecordNpcDialogue}
           onUnlockHiddenStory={onUnlockHiddenStory}
-          onOpenDiary={() => {
-            setIsChatOpen(false);
-            onOpenDiary();
-          }}
+          onAdvanceTime={onAdvanceTime}
           onClose={() => setIsChatOpen(false)}
         />
       )}

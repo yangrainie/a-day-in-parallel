@@ -1,5 +1,4 @@
 import {
-  BookOpen,
   Compass,
   Feather,
   Flag,
@@ -23,12 +22,10 @@ interface InGameMenuModalProps {
   character: CharacterProfile;
   locationLabel: string;
   gameTimeMinutes: number;
-  diaryCount: number;
   aiDiaryCount: number;
   explorationCount: number;
   journeyStatus: 'active' | 'ended';
   onClose: () => void;
-  onOpenDiary: () => void;
   onOpenAiDiary: () => void;
   onOpenExplorationLog: () => void;
   onOpenSettings: () => void;
@@ -41,12 +38,10 @@ export function InGameMenuModal({
   character,
   locationLabel,
   gameTimeMinutes,
-  diaryCount,
   aiDiaryCount,
   explorationCount,
   journeyStatus,
   onClose,
-  onOpenDiary,
   onOpenAiDiary,
   onOpenExplorationLog,
   onOpenSettings,
@@ -117,27 +112,10 @@ export function InGameMenuModal({
           >
             <span className="inline-flex items-center gap-2.5 font-display text-xs font-bold tracking-[0.06em]">
               <Feather className="h-4 w-4 text-[#D97838]" />
-              AI LIFE DIARY
+              EXPLORATION PERSONALITY
             </span>
             <span className="text-xs text-[#6B4E3D] tabular-nums">
-              AI 生活日記（{aiDiaryCount} 篇）
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              retroAudio.playConfirm();
-              onOpenDiary();
-            }}
-            className="flex min-h-[44px] w-full items-center justify-between gap-3 border-2 border-[#3B2B22] bg-[#FBF7EE] px-4 py-2 text-left text-[#3B2B22] transition-all duration-150 hover:bg-[#E6D6BE] active:translate-y-[1px] cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-2.5 font-display text-xs font-bold tracking-[0.06em]">
-              <BookOpen className="h-4 w-4 text-[#556B4E]" />
-              TRAVELER&apos;S DIARY
-            </span>
-            <span className="text-xs text-[#6B4E3D] tabular-nums">
-              旅人日記（{diaryCount} 篇）
+              探索傾向分析（{aiDiaryCount} 筆）
             </span>
           </button>
 

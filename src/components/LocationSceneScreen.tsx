@@ -195,7 +195,7 @@ export function LocationSceneScreen({
                     </span>
                   </p>
                   <p className="font-mono text-[10px] font-medium text-[#556B4E]">
-                    點擊自由對話（不消耗時間）
+                    點擊自由對話（每則訊息 +5 分鐘）
                   </p>
                 </div>
               </div>

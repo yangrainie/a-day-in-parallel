@@ -33,9 +33,8 @@ interface TrainStationSceneScreenProps {
   isJourneyEnded: boolean;
   settings: GameSettings;
   storyState: StationMasterStoryState;
-  hasDiaryEntry: boolean;
   onUpdateStoryState: (next: StationMasterStoryState) => void;
-  onUnlockHiddenStory: () => boolean;
+  onUnlockHiddenStory: () => void;
   onRecordObjectInteraction: (params: {
     targetId: string;
     targetName: string;
@@ -53,7 +52,6 @@ interface TrainStationSceneScreenProps {
     npcReply: string;
     emotion: NpcEmotion;
   }) => void;
-  onOpenDiary: () => void;
   onAdvanceTime: (deltaMinutes: number) => void;
   onBackToMap: () => void;
   onOpenMenu: () => void;
@@ -65,13 +63,11 @@ export function TrainStationSceneScreen({
   isJourneyEnded,
   settings,
   storyState,
-  hasDiaryEntry,
   onUpdateStoryState,
   onUnlockHiddenStory,
   onRecordObjectInteraction,
   onRecordNpcChatStart,
   onRecordNpcDialogue,
-  onOpenDiary,
   onAdvanceTime,
   onBackToMap,
   onOpenMenu,
@@ -390,7 +386,7 @@ export function TrainStationSceneScreen({
                   </span>
                 </p>
                 <p className="font-mono text-[10px] font-medium text-[#556B4E]">
-                  點擊自由對話（不消耗時間）
+                  點擊自由對話（每則訊息 +5 分鐘）
                 </p>
               </div>
             </div>
@@ -538,7 +534,7 @@ export function TrainStationSceneScreen({
                   車站管理員
                 </span>
                 <span>
-                  駐守小鎮月台多年的親切站長，點擊可與他自由聊天（不消耗時間）
+                  駐守小鎮月台多年的親切站長，點擊可與他自由聊天（每則訊息 +5 分鐘）
                 </span>
               </>
             ) : hoveredHotspot ? (
@@ -638,14 +634,10 @@ export function TrainStationSceneScreen({
           playerName={character.name}
           gameTime={formatGameTime(gameTimeMinutes)}
           storyState={storyState}
-          hasDiaryEntry={hasDiaryEntry}
           onUpdateStoryState={onUpdateStoryState}
           onRecordNpcDialogue={onRecordNpcDialogue}
           onUnlockHiddenStory={onUnlockHiddenStory}
-          onOpenDiary={() => {
-            setIsChatOpen(false);
-            onOpenDiary();
-          }}
+          onAdvanceTime={onAdvanceTime}
           onClose={() => setIsChatOpen(false)}
         />
       )}

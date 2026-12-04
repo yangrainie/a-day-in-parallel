@@ -55,7 +55,6 @@ export function CharacterCustomizationScreen({
           accessories: [...DEFAULT_CHARACTER_DRAFT.accessories],
         }
   );
-  const [framing, setFraming] = useState<'full' | 'portrait'>('full');
   const [nameError, setNameError] = useState(false);
   const [imgError, setImgError] = useState(false);
 
@@ -258,42 +257,11 @@ export function CharacterCustomizationScreen({
               aria-label="角色即時預覽"
               className="retro-panel lg:col-span-5 flex flex-col justify-between p-4 sm:p-5 text-[#3B2B22]"
             >
-              {/* Preview Top Row: Framing Toggle & Randomize */}
+              {/* Preview Top Row: Label & Randomize */}
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#A8896C]/40">
-                <div
-                  className="inline-flex border-2 border-[#3B2B22] bg-[#E6D6BE]"
-                  role="group"
-                  aria-label="預覽鏡頭切換"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      retroAudio.playHover();
-                      setFraming('full');
-                    }}
-                    className={`px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                      framing === 'full'
-                        ? 'bg-[#556B4E] text-[#FBF7EE]'
-                        : 'text-[#3B2B22] hover:bg-[#D5C0A2]'
-                    }`}
-                  >
-                    全身預覽
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      retroAudio.playHover();
-                      setFraming('portrait');
-                    }}
-                    className={`px-3 py-1.5 text-xs font-medium border-l-2 border-[#3B2B22] transition-colors whitespace-nowrap cursor-pointer ${
-                      framing === 'portrait'
-                        ? 'bg-[#556B4E] text-[#FBF7EE]'
-                        : 'text-[#3B2B22] hover:bg-[#D5C0A2]'
-                    }`}
-                  >
-                    臉部特寫
-                  </button>
-                </div>
+                <span className="font-display text-xs font-bold tracking-[0.06em] text-[#3B2B22] whitespace-nowrap">
+                  全身預覽
+                </span>
 
                 <div className="flex items-center gap-1.5">
                   <button
@@ -377,12 +345,8 @@ export function CharacterCustomizationScreen({
                 >
                   <CharacterSprite
                     profile={draft}
-                    framing={framing}
-                    className={
-                      framing === 'full'
-                        ? 'h-[272px] w-[182px] sm:h-[316px] sm:w-[210px] drop-shadow-[0_6px_0_rgba(59,43,34,0.22)]'
-                        : 'h-[250px] w-[250px] sm:h-[280px] sm:w-[280px] drop-shadow-[0_6px_0_rgba(59,43,34,0.22)]'
-                    }
+                    framing="full"
+                    className="h-[272px] w-[182px] sm:h-[316px] sm:w-[210px] drop-shadow-[0_6px_0_rgba(59,43,34,0.22)]"
                   />
                 </div>
               </div>

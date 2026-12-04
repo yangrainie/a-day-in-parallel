@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { BookOpen, Check, Coffee, Disc3, Sparkles, Sun } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  Coffee,
+  Disc3,
+  Sparkles,
+  Sun,
+  UtensilsCrossed,
+} from 'lucide-react';
 import {
   CAFE_BOOKSHELF_ITEMS,
   CAFE_COUNTER_DRINKS,
@@ -8,6 +16,7 @@ import {
   CAFE_VINYL_TRACKS,
   CafeBookItem,
   CafeCounterDrink,
+  CafeMenuItem,
   CafeObjectId,
   CafeVinylTrack,
   WINDOW_SEAT_REFLECTIONS,
@@ -27,8 +36,10 @@ interface CafeObjectModalProps {
   reducedMotion: boolean;
   windowSitCount: number;
   activeVinylId: string;
+  orderedMenuItemIds: string[];
   orderedDrinkIds: string[];
   onSitByWindow: (reflection: string) => void;
+  onOrderMenuItem: (item: CafeMenuItem) => void;
   onSelectVinyl: (track: CafeVinylTrack) => void;
   onListenVinyl: (track: CafeVinylTrack) => void;
   onReadBook: (book: CafeBookItem) => void;
@@ -44,8 +55,10 @@ export function CafeObjectModal({
   reducedMotion,
   windowSitCount,
   activeVinylId,
+  orderedMenuItemIds,
   orderedDrinkIds,
   onSitByWindow,
+  onOrderMenuItem,
   onSelectVinyl,
   onListenVinyl,
   onReadBook,
@@ -62,6 +75,14 @@ export function CafeObjectModal({
   const [menuCategory, setMenuCategory] = useState<'coffee' | 'dessert'>(
     'coffee'
   );
+  const [selectedMenuItemId, setSelectedMenuItemId] = useState<string>(
+    CAFE_MENU_ITEMS[0].id
+  );
+  const [justOrderedMenuInfo, setJustOrderedMenuInfo] = useState<{
+    item: CafeMenuItem;
+    beforeTime: string;
+    afterTime: string;
+  } | null>(null);
   const [justListenedInfo, setJustListenedInfo] = useState<{
     track: CafeVinylTrack;
     beforeTime: string;
@@ -185,13 +206,51 @@ export function CafeObjectModal({
     const items = CAFE_MENU_ITEMS.filter(
       (item) => item.category === menuCategory
     );
+    const selectedItem =
+      items.find((item) => item.id === selectedMenuItemId) ?? items[0];
+    const nextMenuTime = formatGameTime(
+      Math.min(
+        END_GAME_TIME_MINUTES,
+        gameTimeMinutes + selectedItem.timeCostMinutes
+      )
+    );
+
+    const handleSwitchCategory = (nextCategory: 'coffee' | 'dessert') => {
+      retroAudio.playHover();
+      setMenuCategory(nextCategory);
+      setJustOrderedMenuInfo(null);
+      const firstInCategory = CAFE_MENU_ITEMS.find(
+        (item) => item.category === nextCategory
+      );
+      if (firstInCategory) {
+        setSelectedMenuItemId(firstInCategory.id);
+      }
+    };
+
+    const handleConfirmMenuOrder = () => {
+      if (isTimeLocked) return;
+      const beforeTime = formatGameTime(gameTimeMinutes);
+      const afterTime = formatGameTime(
+        Math.min(
+          END_GAME_TIME_MINUTES,
+          gameTimeMinutes + selectedItem.timeCostMinutes
+        )
+      );
+      retroAudio.playStationChime();
+      onOrderMenuItem(selectedItem);
+      setJustOrderedMenuInfo({
+        item: selectedItem,
+        beforeTime,
+        afterTime,
+      });
+    };
 
     return (
       <RetroModal
         titleEn="MENU BOARD"
-        titleZh="黑板菜單（不消耗時間）"
+        titleZh="黑板菜單"
         onClose={onClose}
-        maxWidthClass="max-w-[620px]"
+        maxWidthClass="max-w-[640px]"
       >
         <div className="space-y-4">
           {/* Chalkboard Header Strip */}
@@ -201,88 +260,164 @@ export function CafeObjectModal({
                 TODAY&apos;S HANDWRITTEN MENU · 1996
               </p>
               <p className="text-xs text-[#E6D6BE] mt-0.5">
-                自家小批烘焙虹吸咖啡・每日午後手作點心
+                自家小批烘焙虹吸咖啡・每日午後手作餐點與甜點
               </p>
             </div>
-            <span className="font-mono text-[11px] text-[#E6D6BE]/90 border border-[#E6D6BE]/35 px-2 py-0.5">
-              可至櫃檯點餐
+            <span className="font-mono text-[11px] text-[#E6D6BE]/90 border border-[#E6D6BE]/35 px-2 py-0.5 tabular-nums">
+              點餐享用 +15 分鐘
             </span>
           </div>
 
           {/* Category Tabs */}
           <div
-            className="flex items-center gap-2"
+            className="flex items-center justify-between gap-2 flex-wrap"
             role="tablist"
             aria-label="黑板菜單分類"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={menuCategory === 'coffee'}
-              onClick={() => {
-                retroAudio.playHover();
-                setMenuCategory('coffee');
-              }}
-              className={`px-3.5 py-1.5 text-xs font-medium border-2 transition-colors whitespace-nowrap cursor-pointer ${
-                menuCategory === 'coffee'
-                  ? 'bg-[#556B4E] text-[#FBF7EE] border-[#3B2B22] shadow-[0_2px_0_0_#3B2B22]'
-                  : 'bg-[#E6D6BE]/70 text-[#3B2B22] border-[#A8896C] hover:border-[#3B2B22]'
-              }`}
-            >
-              今日推薦咖啡
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={menuCategory === 'dessert'}
-              onClick={() => {
-                retroAudio.playHover();
-                setMenuCategory('dessert');
-              }}
-              className={`px-3.5 py-1.5 text-xs font-medium border-2 transition-colors whitespace-nowrap cursor-pointer ${
-                menuCategory === 'dessert'
-                  ? 'bg-[#556B4E] text-[#FBF7EE] border-[#3B2B22] shadow-[0_2px_0_0_#3B2B22]'
-                  : 'bg-[#E6D6BE]/70 text-[#3B2B22] border-[#A8896C] hover:border-[#3B2B22]'
-              }`}
-            >
-              手作午後甜點
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={menuCategory === 'coffee'}
+                onClick={() => handleSwitchCategory('coffee')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium border-2 transition-colors whitespace-nowrap cursor-pointer ${
+                  menuCategory === 'coffee'
+                    ? 'bg-[#556B4E] text-[#FBF7EE] border-[#3B2B22] shadow-[0_2px_0_0_#3B2B22]'
+                    : 'bg-[#E6D6BE]/70 text-[#3B2B22] border-[#A8896C] hover:border-[#3B2B22]'
+                }`}
+              >
+                <Coffee className="h-3.5 w-3.5" />
+                <span>今日飲料</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={menuCategory === 'dessert'}
+                onClick={() => handleSwitchCategory('dessert')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium border-2 transition-colors whitespace-nowrap cursor-pointer ${
+                  menuCategory === 'dessert'
+                    ? 'bg-[#556B4E] text-[#FBF7EE] border-[#3B2B22] shadow-[0_2px_0_0_#3B2B22]'
+                    : 'bg-[#E6D6BE]/70 text-[#3B2B22] border-[#A8896C] hover:border-[#3B2B22]'
+                }`}
+              >
+                <UtensilsCrossed className="h-3.5 w-3.5" />
+                <span>手作餐點與甜點</span>
+              </button>
+            </div>
+            <span className="font-mono text-xs text-[#6B4E3D] tabular-nums">
+              現在時間 {formatGameTime(gameTimeMinutes)}
+            </span>
           </div>
 
-          {/* Menu Items List */}
-          <div className="border-2 border-[#3B2B22] bg-[#FBF7EE] divide-y divide-[#A8896C]/40">
-            {items.map((item) => (
-              <div key={item.id} className="p-3.5 sm:p-4 space-y-1">
-                <div className="flex items-baseline justify-between gap-3">
-                  <div className="flex flex-wrap items-baseline gap-2 min-w-0">
-                    <h3 className="text-sm font-bold text-[#3B2B22]">
-                      {item.name}
-                    </h3>
-                    <span className="font-mono text-[11px] text-[#556B4E] font-semibold">
-                      [{item.tag}]
-                    </span>
+          {/* Selectable Menu Items List */}
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+            role="radiogroup"
+            aria-label="選擇黑板菜單品項"
+          >
+            {items.map((item) => {
+              const isSelected = item.id === selectedItem.id;
+              const orderedCount = orderedMenuItemIds.filter(
+                (id) => id === item.id
+              ).length;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => {
+                    retroAudio.playHover();
+                    setSelectedMenuItemId(item.id);
+                    setJustOrderedMenuInfo(null);
+                  }}
+                  className={`p-3 border-2 text-left transition-all duration-150 cursor-pointer space-y-1 ${
+                    isSelected
+                      ? 'bg-[#E6D6BE] border-[#3B2B22] shadow-[inset_0_0_0_2px_#D97838,0_2px_0_0_#3B2B22]'
+                      : 'bg-[#FBF7EE] border-[#A8896C] hover:border-[#3B2B22]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-xs sm:text-[13px] font-bold text-[#3B2B22] leading-snug">
+                        {item.name}
+                      </h3>
+                      <p className="font-mono text-[11px] text-[#556B4E] font-semibold mt-0.5 tabular-nums">
+                        [{item.tag}]
+                        {orderedCount > 0 ? ` · 已點 ${orderedCount} 份` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono text-xs sm:text-sm font-bold text-[#B55B24] tabular-nums">
+                        ¥{item.priceYen}
+                      </span>
+                      {isSelected && (
+                        <Check className="h-3.5 w-3.5 text-[#D97838] stroke-[2.5]" />
+                      )}
+                    </div>
                   </div>
-                  <span className="font-mono text-sm font-bold text-[#B55B24] tabular-nums shrink-0">
-                    ¥{item.priceYen}
-                  </span>
-                </div>
-                <p className="text-xs sm:text-[13px] leading-relaxed text-[#6B4E3D]">
-                  {item.description}
-                </p>
-              </div>
-            ))}
+                  <p className="text-[11px] sm:text-xs leading-relaxed text-[#6B4E3D]">
+                    {item.description}
+                  </p>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <p className="text-xs text-[#6B4E3D]">
-              粉筆字角落畫著一杯冒著熱氣的小咖啡，寫著「午後請慢慢坐」。
-            </p>
+          {/* Post-Order Feedback OR Time Preview */}
+          {justOrderedMenuInfo ? (
+            <div className="border-2 border-[#556B4E] bg-[#E6D6BE]/75 p-4 space-y-1.5">
+              <p className="font-mono text-xs font-bold text-[#3E5138] tabular-nums">
+                已享用「{justOrderedMenuInfo.item.name}」 · 時間更新{' '}
+                {justOrderedMenuInfo.beforeTime} →{' '}
+                {justOrderedMenuInfo.afterTime}
+              </p>
+              <p className="text-sm leading-relaxed text-[#3B2B22]">
+                {justOrderedMenuInfo.item.feedbackText}
+              </p>
+            </div>
+          ) : (
+            <div className="border-t border-[#A8896C]/45 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[#6B4E3D]">
+                粉筆字角落畫著一杯冒著熱氣的小咖啡，寫著「午後請慢慢坐」。
+              </span>
+              <span className="font-mono font-bold text-[#B55B24] tabular-nums shrink-0">
+                {formatGameTime(gameTimeMinutes)} → {nextMenuTime}（+
+                {selectedItem.timeCostMinutes} 分鐘）
+              </span>
+            </div>
+          )}
+
+          {/* Modal Actions */}
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] border-2 border-[#3B2B22] bg-[#E6D6BE] px-4 py-1.5 text-xs font-medium text-[#3B2B22] hover:bg-[#D5C0A2] cursor-pointer whitespace-nowrap"
+              className="min-h-[42px] border-2 border-[#3B2B22] bg-[#E6D6BE] px-4 py-2 text-xs sm:text-sm font-medium text-[#3B2B22] hover:bg-[#D5C0A2] cursor-pointer whitespace-nowrap"
             >
               關閉菜單
+            </button>
+            <button
+              type="button"
+              disabled={isTimeLocked}
+              onClick={handleConfirmMenuOrder}
+              className={`inline-flex min-h-[42px] items-center gap-2 border-2 border-[#3B2B22] px-5 py-2 font-display text-xs font-bold tracking-[0.05em] whitespace-nowrap ${
+                isTimeLocked
+                  ? 'bg-[#A8896C] text-[#F5EFE2]/80 cursor-not-allowed opacity-70'
+                  : 'bg-[#D97838] text-[#FBF7EE] shadow-[0_3px_0_0_#3B2B22] hover:bg-[#E88F4F] active:translate-y-[2px] cursor-pointer'
+              }`}
+            >
+              {selectedItem.category === 'coffee' ? (
+                <Coffee className="h-4 w-4" />
+              ) : (
+                <UtensilsCrossed className="h-4 w-4" />
+              )}
+              <span>
+                {isTimeLocked
+                  ? '今日探索已結束'
+                  : `${selectedItem.category === 'coffee' ? '點這杯飲料' : '點這份餐點'}（¥${selectedItem.priceYen} · +${selectedItem.timeCostMinutes}m）`}
+              </span>
             </button>
           </div>
         </div>

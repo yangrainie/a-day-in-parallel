@@ -30,8 +30,10 @@ export interface CafeMenuItem {
   name: string;
   nameEn: string;
   priceYen: number;
+  timeCostMinutes: number;
   tag: string;
   description: string;
+  feedbackText: string;
 }
 
 export interface CafeVinylTrack {
@@ -91,8 +93,8 @@ export const CAFE_HOTSPOTS: CafeHotspot[] = [
     id: 'menuBoard',
     nameEn: 'Menu Board',
     nameZh: '黑板菜單',
-    hoverHint: '查看今日手寫推薦咖啡與手作甜點',
-    timeCostNote: '不消耗時間',
+    hoverHint: '查看今日手寫菜單並直接點選飲料與餐點',
+    timeCostNote: '查看不耗時 · 點餐 +15 分鐘',
     hitbox: { left: 47.0, top: 29.2, width: 11.4, height: 16.5 },
     pin: { left: 52.7, top: 30.2 },
     tooltipBelow: true,
@@ -165,9 +167,12 @@ export const CAFE_MENU_ITEMS: CafeMenuItem[] = [
     name: '招牌虹吸中深焙綜合',
     nameEn: 'House Siphon Blend',
     priceYen: 420,
+    timeCostMinutes: 15,
     tag: '老闆推薦',
     description:
       '以巴西與哥倫比亞豆自家小批烘焙，虹吸壺現煮出焦糖堅果香與乾淨微苦尾韻。',
+    feedbackText:
+      '玻璃虹吸壺在暖橘吊燈下泛出琥珀微光。你端起溫熱瓷杯輕啜一口，焙烤堅果與微苦焦糖的香氣慢慢在口中散開，整個午後都沉靜了下來。',
   },
   {
     id: 'menu-mandheling',
@@ -175,9 +180,12 @@ export const CAFE_MENU_ITEMS: CafeMenuItem[] = [
     name: '手沖蘇門答臘曼特寧',
     nameEn: 'Pour-Over Mandheling',
     priceYen: 460,
+    timeCostMinutes: 15,
     tag: '濃厚醇苦',
     description:
       '帶著可可與雪松木質香氣的厚實口感，放涼後會浮現溫潤回甘，適合慢慢閱讀時品嘗。',
+    feedbackText:
+      '細長手沖壺畫出緩慢水柱，濃郁的深可可與木質豆香隨蒸氣升起。微苦醇厚的滋味讓人忍不住放慢步調，一口一口細細品味。',
   },
   {
     id: 'menu-iced-cafe-au-lait',
@@ -185,9 +193,12 @@ export const CAFE_MENU_ITEMS: CafeMenuItem[] = [
     name: '昭和懷舊冰咖啡歐蕾',
     nameEn: 'Iced Café au Lait',
     priceYen: 450,
+    timeCostMinutes: 15,
     tag: '夏季人氣',
     description:
       '冰鎮深焙咖啡液緩緩倒入低溫鮮乳中，呈現雙層琥珀色澤，清爽順口不甜膩。',
+    feedbackText:
+      '玻璃杯裡冰塊清脆碰撞，深焙咖啡與冰涼鮮奶交織出溫柔的雙層色澤。吸管輕攪後喝下一口，八月午後的暑氣瞬間消散了大半。',
   },
   {
     id: 'menu-vienna-coffee',
@@ -195,9 +206,12 @@ export const CAFE_MENU_ITEMS: CafeMenuItem[] = [
     name: '維也納鮮奶油熱咖啡',
     nameEn: 'Vienna Coffee',
     priceYen: 480,
+    timeCostMinutes: 15,
     tag: '復古經典',
     description:
       '微苦熱黑咖啡上方覆蓋一層現打微甜鮮奶油，入口溫柔滑順，是喫茶店歷久不衰的滋味。',
+    feedbackText:
+      '綿密微甜的鮮奶油覆蓋在滾燙黑咖啡上緩緩融化。隔著冰涼奶油抿下溫熱咖啡，冷熱交錯的層次充滿濃濃的昭和喫茶店情懷。',
   },
   {
     id: 'menu-caramel-pudding',
@@ -205,9 +219,12 @@ export const CAFE_MENU_ITEMS: CafeMenuItem[] = [
     name: '手作焦糖雞蛋布丁',
     nameEn: 'Classic Caramel Pudding',
     priceYen: 380,
+    timeCostMinutes: 15,
     tag: '每日限量',
     description:
       '口感紮實綿密的昭和風烤布丁，淋上帶著淡淡苦甜香氣的手煮琥珀焦糖醬。',
+    feedbackText:
+      '銀色高腳點心皿上顫巍巍立著一顆金黃烤布丁。小湯匙舀下紮實綿密的蛋香布丁，沾滿微苦琥珀焦糖入口，令人忍不住露出滿足微笑。',
   },
   {
     id: 'menu-thick-toast',
@@ -215,9 +232,12 @@ export const CAFE_MENU_ITEMS: CafeMenuItem[] = [
     name: '厚片奶油蜂蜜吐司',
     nameEn: 'Thick Butter Toast',
     priceYen: 340,
+    timeCostMinutes: 15,
     tag: '午後輕食',
     description:
       '烤至外酥內軟的厚切吐司劃上十字刀口，融化著微鹹有鹽奶油與小鎮花蜜。',
+    feedbackText:
+      '剛出爐的厚片吐司外皮金黃酥脆，融化的有鹽奶油沿著十字切口滲進鬆軟麵包裡，配著溫潤的小鎮花蜜，簡單卻無比療癒。',
   },
   {
     id: 'menu-chiffon-cake',
@@ -225,9 +245,12 @@ export const CAFE_MENU_ITEMS: CafeMenuItem[] = [
     name: '紅茶戚風鮮奶油蛋糕',
     nameEn: 'Earl Grey Chiffon',
     priceYen: 420,
+    timeCostMinutes: 15,
     tag: '茶香蓬鬆',
     description:
       '揉入細碎伯爵茶葉烤製的鬆軟戚風，搭配輕盈鮮奶油，與黑咖啡是絕佳拍檔。',
+    feedbackText:
+      '叉子輕輕切下蓬鬆柔軟的戚風蛋糕，淡雅佛手柑與紅茶香氣隨即散開。搭著輕盈不膩的鮮奶油慢慢享用，讓午後格外悠閒。',
   },
   {
     id: 'menu-coffee-jelly',
@@ -235,9 +258,12 @@ export const CAFE_MENU_ITEMS: CafeMenuItem[] = [
     name: '深焙咖啡凍佐奶精球',
     nameEn: 'Kissaten Coffee Jelly',
     priceYen: 400,
+    timeCostMinutes: 15,
     tag: '夏季限定',
     description:
       '以店內自家深焙咖啡手工凝結而成的晶瑩咖啡凍，微苦回甘，冰涼消暑。',
+    feedbackText:
+      '晶瑩透亮的深焙咖啡凍盛在玻璃小碗中，淋上潔白奶精球後滑出漂亮紋路。冰涼彈嫩的微苦滋味，正是夏末午後最棒的消暑點心。',
   },
 ];
 

@@ -119,7 +119,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
             </p>
             <div className="space-y-3 text-[13px] sm:text-sm text-[#6B4E3D]">
               <p>
-                <strong className="text-[#3B2B22]">13:00 — 17:30 午後旅程</strong> — 旅程從 13:00 展開、於 17:30 傍晚畫下句點。在場景中休息或消費會推進時間，與居民聊天則可自在停駐。
+                <strong className="text-[#3B2B22]">13:00 — 17:30 午後旅程</strong> — 旅程從 13:00 展開、於 17:30 傍晚畫下句點。在場景中進行活動會推進時間，與居民聊天時每傳送一則訊息也會推進 5 分鐘。
               </p>
               <p>
                 <strong className="text-[#3B2B22]">自由探索與紀錄</strong> — 你走訪的地點、觀察的物件與傾聽的故事都會被留存下來，構成專屬於這一天的 1996 年小鎮記憶。

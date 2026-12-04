@@ -1,35 +1,65 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  AiDiaryGenerateApiResponse,
-  AiDiaryMemorableMoment,
-  AiPersonalizedDiaryRecord,
   CharacterProfile,
+  ExplorationBehaviorEvidence,
   ExplorationLogState,
+  ExplorationPersonalityAnalysisRecord,
+  ExplorationPersonalityApiResponse,
+  PersonalityTendency,
 } from '../types/game';
-import { buildAiDiaryInputPayload } from '../utils/explorationDiaryPayload';
+import { buildExplorationAnalysisPayload } from '../utils/explorationDiaryPayload';
 
-const AI_DIARY_STORAGE_KEY = 'a_day_in_parallel_ai_diaries_v1';
-const DIARY_REQUEST_TIMEOUT_MS = 48000;
+const IE_ANALYSIS_STORAGE_KEY = 'a_day_in_parallel_ie_analysis_v1';
+const LEGACY_AI_DIARY_STORAGE_KEY = 'a_day_in_parallel_ai_diaries_v1';
+const ANALYSIS_REQUEST_TIMEOUT_MS = 48000;
 
-interface AiDiaryStore {
+interface ExplorationPersonalityStore {
   version: 1;
-  diariesByJourneyId: Record<string, AiPersonalizedDiaryRecord>;
+  analysesByJourneyId: Record<string, ExplorationPersonalityAnalysisRecord>;
 }
 
-function isValidMoment(item: unknown): item is AiDiaryMemorableMoment {
+const SUBSTANTIVE_SOLITUDE_ACTION_TYPES = new Set([
+  'inspect_object',
+  'read_notice',
+  'rest',
+  'purchase',
+]);
+
+const SOCIAL_ACTION_TYPES = new Set(['npc_chat_start', 'npc_dialogue']);
+
+function isValidTendency(value: unknown): value is PersonalityTendency {
+  return value === 'I' || value === 'E' || value === 'Balanced';
+}
+
+function isValidEvidenceItem(
+  item: unknown
+): item is ExplorationBehaviorEvidence {
   if (!item || typeof item !== 'object') return false;
   const obj = item as Record<string, unknown>;
+  const validCat =
+    obj.category === 'Solitude' ||
+    obj.category === 'Social' ||
+    obj.category === 'Exploration';
   return (
-    typeof obj.time === 'string' &&
+    validCat &&
+    typeof obj.gameTime === 'string' &&
     typeof obj.location === 'string' &&
-    typeof obj.note === 'string'
+    typeof obj.activity === 'string' &&
+    typeof obj.supportReason === 'string'
   );
 }
 
-function isValidDiaryRecord(item: unknown): item is AiPersonalizedDiaryRecord {
+function isValidAnalysisRecord(
+  item: unknown
+): item is ExplorationPersonalityAnalysisRecord {
   if (!item || typeof item !== 'object') return false;
   const obj = item as Record<string, unknown>;
   const timeRange = obj.timeRange as Record<string, unknown> | undefined;
+  const validScore =
+    obj.tendencyScore === null ||
+    (typeof obj.tendencyScore === 'number' &&
+      Number.isFinite(obj.tendencyScore));
+
   return (
     typeof obj.journeyId === 'string' &&
     obj.journeyId.length > 0 &&
@@ -41,66 +71,70 @@ function isValidDiaryRecord(item: unknown): item is AiPersonalizedDiaryRecord {
     Boolean(timeRange) &&
     typeof timeRange?.start === 'string' &&
     typeof timeRange?.end === 'string' &&
-    typeof obj.title === 'string' &&
-    obj.title.trim().length > 0 &&
-    typeof obj.weatherMood === 'string' &&
-    Array.isArray(obj.paragraphs) &&
-    obj.paragraphs.length > 0 &&
-    obj.paragraphs.every((p) => typeof p === 'string') &&
-    Array.isArray(obj.memorableMoments) &&
-    obj.memorableMoments.every(isValidMoment) &&
-    typeof obj.closingReflection === 'string' &&
+    isValidTendency(obj.personalityTendency) &&
+    typeof obj.tendencyTitle === 'string' &&
+    obj.tendencyTitle.trim().length > 0 &&
+    validScore &&
+    typeof obj.analysis === 'string' &&
+    obj.analysis.trim().length > 0 &&
+    Array.isArray(obj.behaviorEvidence) &&
+    obj.behaviorEvidence.every(isValidEvidenceItem) &&
+    Array.isArray(obj.explorationTraits) &&
+    obj.explorationTraits.every((t) => typeof t === 'string') &&
+    typeof obj.summary === 'string' &&
+    obj.summary.trim().length > 0 &&
     Array.isArray(obj.visitedLocationNames) &&
     typeof obj.generatedAt === 'string'
   );
 }
 
-function loadInitialStore(): AiDiaryStore {
+function loadInitialStore(): ExplorationPersonalityStore {
   if (typeof window === 'undefined') {
-    return { version: 1, diariesByJourneyId: {} };
+    return { version: 1, analysesByJourneyId: {} };
   }
   try {
-    const raw = window.localStorage.getItem(AI_DIARY_STORAGE_KEY);
-    if (!raw) return { version: 1, diariesByJourneyId: {} };
-    const parsed = JSON.parse(raw) as Partial<AiDiaryStore> | null;
+    const raw = window.localStorage.getItem(IE_ANALYSIS_STORAGE_KEY);
+    if (!raw) return { version: 1, analysesByJourneyId: {} };
+    const parsed = JSON.parse(raw) as Partial<ExplorationPersonalityStore> | null;
     if (
       !parsed ||
       typeof parsed !== 'object' ||
-      !parsed.diariesByJourneyId ||
-      typeof parsed.diariesByJourneyId !== 'object'
+      !parsed.analysesByJourneyId ||
+      typeof parsed.analysesByJourneyId !== 'object'
     ) {
-      return { version: 1, diariesByJourneyId: {} };
+      return { version: 1, analysesByJourneyId: {} };
     }
-    const sanitized: Record<string, AiPersonalizedDiaryRecord> = {};
-    for (const [journeyId, rec] of Object.entries(parsed.diariesByJourneyId)) {
-      if (isValidDiaryRecord(rec) && rec.journeyId === journeyId) {
+    const sanitized: Record<string, ExplorationPersonalityAnalysisRecord> = {};
+    for (const [journeyId, rec] of Object.entries(parsed.analysesByJourneyId)) {
+      if (isValidAnalysisRecord(rec) && rec.journeyId === journeyId) {
         sanitized[journeyId] = rec;
       }
     }
-    return { version: 1, diariesByJourneyId: sanitized };
+    return { version: 1, analysesByJourneyId: sanitized };
   } catch {
-    return { version: 1, diariesByJourneyId: {} };
+    return { version: 1, analysesByJourneyId: {} };
   }
 }
 
-function persistStore(store: AiDiaryStore) {
+function persistStore(store: ExplorationPersonalityStore) {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(AI_DIARY_STORAGE_KEY, JSON.stringify(store));
+    window.localStorage.setItem(IE_ANALYSIS_STORAGE_KEY, JSON.stringify(store));
   } catch {
     // Ignore localStorage quota errors
   }
 }
 
-export interface GenerateDiaryResult {
-  diary?: AiPersonalizedDiaryRecord;
+export interface AnalyzeExplorationResult {
+  analysis?: ExplorationPersonalityAnalysisRecord;
   fromCache?: boolean;
   error?: string;
 }
 
-export function useAiDiary(playerId: string) {
-  const [store, setStore] = useState<AiDiaryStore>(loadInitialStore);
-  const [generatingJourneyId, setGeneratingJourneyId] = useState<string | null>(
+export function useExplorationPersonality(playerId: string) {
+  const [store, setStore] =
+    useState<ExplorationPersonalityStore>(loadInitialStore);
+  const [analyzingJourneyId, setAnalyzingJourneyId] = useState<string | null>(
     null
   );
   const [errorByJourneyId, setErrorByJourneyId] = useState<
@@ -111,24 +145,24 @@ export function useAiDiary(playerId: string) {
   const storeRef = useRef(store);
   storeRef.current = store;
 
-  const playerDiaries = useMemo(() => {
-    return Object.values(store.diariesByJourneyId)
-      .filter((d) => d.playerId === playerId)
+  const playerAnalyses = useMemo(() => {
+    return Object.values(store.analysesByJourneyId)
+      .filter((record) => record.playerId === playerId)
       .sort((a, b) => {
         if (b.journeyNumber !== a.journeyNumber) {
           return b.journeyNumber - a.journeyNumber;
         }
         return b.generatedAt.localeCompare(a.generatedAt);
       });
-  }, [store.diariesByJourneyId, playerId]);
+  }, [store.analysesByJourneyId, playerId]);
 
-  const getDiaryForJourney = useCallback(
-    (journeyId: string): AiPersonalizedDiaryRecord | null => {
-      const found = store.diariesByJourneyId[journeyId];
+  const getAnalysisForJourney = useCallback(
+    (journeyId: string): ExplorationPersonalityAnalysisRecord | null => {
+      const found = store.analysesByJourneyId[journeyId];
       if (!found || found.playerId !== playerId) return null;
       return found;
     },
-    [store.diariesByJourneyId, playerId]
+    [store.analysesByJourneyId, playerId]
   );
 
   const clearErrorForJourney = useCallback((journeyId: string) => {
@@ -141,31 +175,32 @@ export function useAiDiary(playerId: string) {
   }, []);
 
   /**
-   * Generates a single personalized first-person diary for a specific ended journey.
-   * - Returns cached diary immediately if already generated (0 Gemini API calls).
-   * - Never generates a fake fallback diary on failure; surfaces real error for retry.
+   * Analyzes a single ended journey's Exploration Log to produce an in-game I/E exploration tendency analysis.
+   * - Returns cached analysis immediately if already saved for this journeyId (0 Gemini API calls).
+   * - Never overwrites other journeys; each Journey ID stores an independent record.
+   * - Never fabricates a fallback result on error; surfaces real error for retry.
    */
-  const generateDiaryForJourney = useCallback(
+  const analyzeJourney = useCallback(
     async (params: {
       character: CharacterProfile;
       journey: ExplorationLogState;
-    }): Promise<GenerateDiaryResult> => {
+    }): Promise<AnalyzeExplorationResult> => {
       const { character, journey } = params;
       const targetJourneyId = journey.journeyId;
 
-      // 1. Strict cache check: never regenerate an already saved journey diary
-      const existing = storeRef.current.diariesByJourneyId[targetJourneyId];
+      // 1. Strict cache check: viewing past journeys reads saved result without re-calling Gemini API
+      const existing = storeRef.current.analysesByJourneyId[targetJourneyId];
       if (existing && existing.playerId === journey.playerId) {
-        return { diary: existing, fromCache: true };
+        return { analysis: existing, fromCache: true };
       }
 
-      // 2. Prevent duplicate concurrent calls for the same or another journey
+      // 2. Prevent duplicate concurrent requests
       if (inFlightJourneyRef.current) {
-        return { error: '目前正在撰寫日記中，請稍候片刻。' };
+        return { error: '目前正在分析探索傾向中，請稍候片刻。' };
       }
 
       inFlightJourneyRef.current = targetJourneyId;
-      setGeneratingJourneyId(targetJourneyId);
+      setAnalyzingJourneyId(targetJourneyId);
       setErrorByJourneyId((prev) => ({ ...prev, [targetJourneyId]: null }));
 
       const endTimeLabel =
@@ -173,21 +208,33 @@ export function useAiDiary(playerId: string) {
         journey.actions[journey.actions.length - 1]?.gameTime ??
         '17:30';
 
-      const payload = buildAiDiaryInputPayload({
+      const payload = buildExplorationAnalysisPayload({
         character,
         explorationLog: journey,
         currentGameTime: endTimeLabel,
       });
+
+      const solitudeCount = payload.chronologicalEvents.filter(
+        (ev) =>
+          SUBSTANTIVE_SOLITUDE_ACTION_TYPES.has(ev.actionType) ||
+          (ev.actionType === 'special_event' && ev.lifestyleType === 'Solitude')
+      ).length;
+
+      const socialCount = payload.chronologicalEvents.filter(
+        (ev) =>
+          SOCIAL_ACTION_TYPES.has(ev.actionType) ||
+          (ev.actionType === 'special_event' && ev.lifestyleType === 'Social')
+      ).length;
 
       const controller = new AbortController();
       let didTimeout = false;
       const timerId = window.setTimeout(() => {
         didTimeout = true;
         controller.abort();
-      }, DIARY_REQUEST_TIMEOUT_MS);
+      }, ANALYSIS_REQUEST_TIMEOUT_MS);
 
       try {
-        const response = await fetch('/api/diary/generate', {
+        const response = await fetch('/api/exploration/analyze', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -200,50 +247,64 @@ export function useAiDiary(playerId: string) {
         try {
           data = await response.json();
         } catch {
-          throw new Error('伺服器回傳的日記格式無法解析，請稍後再試一次。');
+          throw new Error('伺服器回傳的分析格式無法解析，請稍後再試一次。');
         }
 
         if (!response.ok) {
           const errObj = data as { message?: string } | null;
           throw new Error(
             errObj?.message ||
-              '目前無法連線至 Gemini AI 撰寫日記，請稍後再點擊重試。'
+              '目前無法連線至 Gemini AI 進行探索傾向分析，請稍後再點擊重試。'
           );
         }
 
-        const parsed = data as Partial<AiDiaryGenerateApiResponse> | null;
-        const title =
-          typeof parsed?.title === 'string' ? parsed.title.trim() : '';
-        const weatherMood =
-          typeof parsed?.weather_mood === 'string'
-            ? parsed.weather_mood.trim()
+        const parsed =
+          data as Partial<ExplorationPersonalityApiResponse> | null;
+        const personalityTendency = isValidTendency(parsed?.personalityTendency)
+          ? parsed.personalityTendency
+          : null;
+        const tendencyTitle =
+          typeof parsed?.tendencyTitle === 'string'
+            ? parsed.tendencyTitle.trim()
             : '';
-        const paragraphs = Array.isArray(parsed?.paragraphs)
-          ? parsed.paragraphs
-              .filter((p): p is string => typeof p === 'string')
-              .map((p) => p.trim())
-              .filter((p) => p.length > 0)
-          : [];
-        const memorableMoments = Array.isArray(parsed?.memorable_moments)
-          ? parsed.memorable_moments
-              .filter(isValidMoment)
-              .map((m) => ({
-                time: m.time.trim(),
-                location: m.location.trim(),
-                note: m.note.trim(),
+        const tendencyScore =
+          parsed?.tendencyScore === null
+            ? null
+            : typeof parsed?.tendencyScore === 'number' &&
+                Number.isFinite(parsed.tendencyScore)
+              ? Math.max(0, Math.min(100, Math.round(parsed.tendencyScore)))
+              : null;
+        const analysis =
+          typeof parsed?.analysis === 'string' ? parsed.analysis.trim() : '';
+        const behaviorEvidence = Array.isArray(parsed?.behaviorEvidence)
+          ? parsed.behaviorEvidence
+              .filter(isValidEvidenceItem)
+              .map((item) => ({
+                category: item.category,
+                gameTime: item.gameTime.trim(),
+                location: item.location.trim(),
+                activity: item.activity.trim(),
+                supportReason: item.supportReason.trim(),
               }))
-              .filter((m) => m.note.length > 0)
+              .filter(
+                (item) =>
+                  item.activity.length > 0 && item.supportReason.length > 0
+              )
           : [];
-        const closingReflection =
-          typeof parsed?.closing_reflection === 'string'
-            ? parsed.closing_reflection.trim()
-            : '';
+        const explorationTraits = Array.isArray(parsed?.explorationTraits)
+          ? parsed.explorationTraits
+              .filter((t): t is string => typeof t === 'string')
+              .map((t) => t.trim())
+              .filter((t) => t.length > 0)
+          : [];
+        const summary =
+          typeof parsed?.summary === 'string' ? parsed.summary.trim() : '';
 
-        if (!title || paragraphs.length === 0) {
-          throw new Error('AI 產出的日記內容不完整，請點擊重試再生成一次。');
+        if (!personalityTendency || !tendencyTitle || !analysis || !summary) {
+          throw new Error('AI 回傳的探索傾向分析不完整，請點擊重試再分析一次。');
         }
 
-        const newRecord: AiPersonalizedDiaryRecord = {
+        const newRecord: ExplorationPersonalityAnalysisRecord = {
           journeyId: journey.journeyId,
           playerId: journey.playerId,
           playerName: journey.playerName || character.name,
@@ -254,24 +315,28 @@ export function useAiDiary(playerId: string) {
             end: payload.timeRange.ended ?? payload.timeRange.current,
           },
           endReason: journey.endReason,
-          title,
-          weatherMood: weatherMood || '1996 年八月的溫暖午後',
-          paragraphs,
-          memorableMoments,
-          closingReflection,
+          personalityTendency,
+          tendencyTitle,
+          tendencyScore,
+          analysis,
+          behaviorEvidence,
+          explorationTraits,
+          summary,
           visitedLocationNames: payload.visitedLocations.map(
             (loc) => loc.locationName
           ),
+          solitudeCount,
+          socialCount,
           actionCount: journey.actions.length,
           conversationCount: journey.npcDialogues.length,
           generatedAt: new Date().toISOString(),
         };
 
         setStore((prev) => {
-          const nextStore: AiDiaryStore = {
+          const nextStore: ExplorationPersonalityStore = {
             version: 1,
-            diariesByJourneyId: {
-              ...prev.diariesByJourneyId,
+            analysesByJourneyId: {
+              ...prev.analysesByJourneyId,
               [newRecord.journeyId]: newRecord,
             },
           };
@@ -285,13 +350,13 @@ export function useAiDiary(playerId: string) {
           return next;
         });
 
-        return { diary: newRecord, fromCache: false };
+        return { analysis: newRecord, fromCache: false };
       } catch (err: unknown) {
         const message = didTimeout
-          ? '撰寫日記回應逾時，請稍候再點擊「重新嘗試生成」。'
+          ? '探索傾向分析回應逾時，請稍候再點擊「重新嘗試分析」。'
           : err instanceof Error && err.message
             ? err.message
-            : '生成日記時發生未知錯誤，請稍後再試一次。';
+            : '分析探索傾向時發生未知錯誤，請稍後再試一次。';
 
         setErrorByJourneyId((prev) => ({
           ...prev,
@@ -301,32 +366,33 @@ export function useAiDiary(playerId: string) {
       } finally {
         window.clearTimeout(timerId);
         inFlightJourneyRef.current = null;
-        setGeneratingJourneyId(null);
+        setAnalyzingJourneyId(null);
       }
     },
     []
   );
 
-  const clearAllDiaries = useCallback(() => {
+  const clearAllAnalyses = useCallback(() => {
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.removeItem(AI_DIARY_STORAGE_KEY);
+        window.localStorage.removeItem(IE_ANALYSIS_STORAGE_KEY);
+        window.localStorage.removeItem(LEGACY_AI_DIARY_STORAGE_KEY);
       } catch {
         // Ignore storage errors
       }
     }
-    setStore({ version: 1, diariesByJourneyId: {} });
+    setStore({ version: 1, analysesByJourneyId: {} });
     setErrorByJourneyId({});
   }, []);
 
   return {
-    playerDiaries,
-    diariesByJourneyId: store.diariesByJourneyId,
-    generatingJourneyId,
+    playerAnalyses,
+    analysesByJourneyId: store.analysesByJourneyId,
+    analyzingJourneyId,
     errorByJourneyId,
-    getDiaryForJourney,
+    getAnalysisForJourney,
     clearErrorForJourney,
-    generateDiaryForJourney,
-    clearAllDiaries,
+    analyzeJourney,
+    clearAllAnalyses,
   };
 }

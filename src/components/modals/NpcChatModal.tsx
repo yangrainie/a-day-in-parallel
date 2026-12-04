@@ -8,10 +8,10 @@ import {
 } from 'react';
 import {
   AlertTriangle,
-  BookOpen,
   Clock,
   RefreshCw,
   Send,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -23,7 +23,6 @@ import {
 } from '../../types/game';
 import { retroAudio } from '../../utils/retroAudio';
 import { sceneAudioManager } from '../../utils/sceneAudioManager';
-import { NPC_EMOTION_LABELS } from '../StationMasterSprite';
 
 export interface NpcChatConfig {
   apiEndpoint: string;
@@ -44,15 +43,14 @@ export interface NpcChatModalProps {
   playerName: string;
   gameTime: string;
   storyState: StationMasterStoryState;
-  hasDiaryEntry: boolean;
   onUpdateStoryState: (next: StationMasterStoryState) => void;
   onRecordNpcDialogue: (entry: {
     playerMessage: string;
     npcReply: string;
     emotion: NpcEmotion;
   }) => void;
-  onUnlockHiddenStory: () => boolean;
-  onOpenDiary: () => void;
+  onUnlockHiddenStory: () => void;
+  onAdvanceTime: (deltaMinutes: number) => void;
   onClose: () => void;
 }
 
@@ -65,8 +63,9 @@ const VALID_EMOTIONS: NpcEmotion[] = [
 ];
 
 const MAX_CLIENT_HISTORY_MESSAGES = 8;
-const CHAT_REQUEST_TIMEOUT_MS = 48000;
+const CHAT_REQUEST_TIMEOUT_MS = 55000;
 const DEFAULT_COOLDOWN_SEC = 15;
+const NPC_MESSAGE_TIME_COST_MINUTES = 5;
 
 function isValidEmotion(value: unknown): value is NpcEmotion {
   return (
@@ -84,11 +83,10 @@ export function NpcChatModal({
   playerName,
   gameTime,
   storyState,
-  hasDiaryEntry,
   onUpdateStoryState,
   onRecordNpcDialogue,
   onUnlockHiddenStory,
-  onOpenDiary,
+  onAdvanceTime,
   onClose,
 }: NpcChatModalProps) {
   const [messages, setMessages] = useState<NpcChatMessage[]>(() => [
@@ -344,13 +342,14 @@ export function NpcChatModal({
       });
       onUpdateStoryState(nextStoryState);
 
-      if (parsed.story_unlocked && !hasDiaryEntry) {
-        const newlyRecorded = onUnlockHiddenStory();
-        if (newlyRecorded) {
-          setJustUnlockedInSession(true);
-          retroAudio.playToggle(true);
-        }
+      if (parsed.story_unlocked && !storyState.unlocked) {
+        onUnlockHiddenStory();
+        setJustUnlockedInSession(true);
+        retroAudio.playToggle(true);
       }
+
+      // Advance global game clock by 5 minutes for each completed player message exchange
+      onAdvanceTime(NPC_MESSAGE_TIME_COST_MINUTES);
     } catch (err) {
       // Silently ignore user-initiated modal close / unmount abort
       if (controller.signal.aborted && !didTimeout) {
@@ -430,7 +429,6 @@ export function NpcChatModal({
     });
   };
 
-  const emotionMeta = NPC_EMOTION_LABELS[currentEmotion];
   const displayStage: StoryStage = storyState.unlocked ? 3 : storyState.stage;
 
   return (
@@ -461,7 +459,7 @@ export function NpcChatModal({
               <Clock className="h-3.5 w-3.5 text-[#D97838]" />
               <span>{gameTime}</span>
               <span className="text-[#A8896C]">·</span>
-              <span>對話不消耗時間</span>
+              <span>每則訊息 +5 分鐘</span>
             </span>
 
             <button
@@ -508,16 +506,6 @@ export function NpcChatModal({
                 </p>
               </div>
 
-              <div className="border-t border-[#A8896C]/45 pt-2">
-                <p className="text-[11px] text-[#6B4E3D]">目前神情</p>
-                <p className="text-xs sm:text-sm font-bold text-[#3B2B22]">
-                  {emotionMeta.zh}
-                  <span className="ml-1.5 font-mono text-[11px] font-normal text-[#556B4E]">
-                    {emotionMeta.en}
-                  </span>
-                </p>
-              </div>
-
               {/* Subtle 3-Stage Conversation Depth Indicator (No spoilers) */}
               <div className="border-t border-[#A8896C]/45 pt-2 space-y-1.5">
                 <p className="text-[11px] font-medium text-[#6B4E3D]">
@@ -541,20 +529,6 @@ export function NpcChatModal({
                   })}
                 </div>
               </div>
-
-              {hasDiaryEntry && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    retroAudio.playConfirm();
-                    onOpenDiary();
-                  }}
-                  className="inline-flex w-full items-center justify-center gap-1.5 border-2 border-[#3B2B22] bg-[#FBF7EE] px-2.5 py-1.5 text-xs font-bold text-[#3B2B22] transition-colors hover:bg-[#556B4E] hover:text-[#FBF7EE] cursor-pointer"
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  <span>查看旅人日記</span>
-                </button>
-              )}
             </div>
           </aside>
 
@@ -573,11 +547,6 @@ export function NpcChatModal({
                   >
                     <span className="mb-1 text-[11px] font-medium text-[#6B4E3D]">
                       {isNpc ? config.npcNameZh : playerName}
-                      {isNpc && msg.emotion && (
-                        <span className="ml-1.5 font-mono text-[10px] text-[#A8896C]">
-                          · {NPC_EMOTION_LABELS[msg.emotion].zh}
-                        </span>
-                      )}
                     </span>
                     <div
                       className={`max-w-[88%] border-2 border-[#3B2B22] px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
@@ -603,32 +572,20 @@ export function NpcChatModal({
                 </div>
               )}
 
-              {/* Diary Auto-Record Notice (Only when hidden story unlocks) */}
+              {/* Hidden Story Unlocked Notice */}
               {justUnlockedInSession && (
                 <div className="border-2 border-[#3B2B22] bg-[#556B4E] px-4 py-3 text-[#FBF7EE] shadow-[0_3px_0_0_rgba(59,43,34,0.4)]">
-                  <div className="flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#FCE2B8]" />
-                      <div className="text-xs leading-relaxed">
-                        <p className="font-bold">
-                          已解鎖{config.npcNameZh}的故事「
-                          {config.unlockedStoryTitle}」
-                        </p>
-                        <p className="text-[#FBF7EE]/90">
-                          這段記憶已自動寫入旅人日記（時間：{gameTime}）。
-                        </p>
-                      </div>
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#FCE2B8]" />
+                    <div className="text-xs leading-relaxed">
+                      <p className="font-bold">
+                        已解鎖{config.npcNameZh}的故事「
+                        {config.unlockedStoryTitle}」
+                      </p>
+                      <p className="text-[#FBF7EE]/90">
+                        這段故事已自動記錄於探索紀錄中（時間：{gameTime}）。
+                      </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        retroAudio.playConfirm();
-                        onOpenDiary();
-                      }}
-                      className="shrink-0 border-2 border-[#FBF7EE] bg-[#3B2B22] px-3 py-1.5 text-xs font-bold text-[#FBF7EE] transition-colors hover:bg-[#D97838] cursor-pointer"
-                    >
-                      開啟日記
-                    </button>
                   </div>
                 </div>
               )}
@@ -711,7 +668,7 @@ export function NpcChatModal({
                 </button>
               </div>
               <p className="mt-1.5 text-[11px] text-[#6B4E3D]">
-                提示：關閉視窗會結束本次對話段落；已解鎖的故事進度與日記紀錄會自動保留。
+                提示：每傳送一則訊息會推進 5 分鐘遊戲時間；關閉視窗會結束本次對話段落，已解鎖的故事進度與探索紀錄會自動保留。
               </p>
             </form>
           </div>

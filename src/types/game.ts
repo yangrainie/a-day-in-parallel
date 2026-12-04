@@ -138,17 +138,6 @@ export interface StationMasterChatApiResponse {
   reflection_passed: boolean;
 }
 
-export interface DiaryEntry {
-  id: string;
-  storyId: string;
-  npcName: string;
-  locationName: string;
-  gameTime: string;
-  title: string;
-  narrative: string;
-  recordedAt: string;
-}
-
 /**
  * Unified player exploration tracking data structures (foundation for future AI personalized diary).
  * Classifies individual actions as Solitude or Social based on real behavior without labeling the player.
@@ -250,10 +239,10 @@ export interface ExplorationLogState {
 }
 
 /**
- * Unified payload schema reserved for future Gemini API first-person diary generation.
+ * Unified payload schema for Gemini API I/E exploration tendency analysis.
  * Strictly scoped to a single playerId + journeyId.
  */
-export interface AiDiaryInputPayload {
+export interface ExplorationAnalysisInputPayload {
   schemaVersion: '2.0';
   playerId: string;
   journeyId: string;
@@ -314,13 +303,17 @@ export interface AiDiaryInputPayload {
   };
 }
 
-export interface AiDiaryMemorableMoment {
-  time: string;
+export type PersonalityTendency = 'I' | 'E' | 'Balanced';
+
+export interface ExplorationBehaviorEvidence {
+  category: 'Solitude' | 'Social' | 'Exploration';
+  gameTime: string;
   location: string;
-  note: string;
+  activity: string;
+  supportReason: string;
 }
 
-export interface AiPersonalizedDiaryRecord {
+export interface ExplorationPersonalityAnalysisRecord {
   journeyId: string;
   playerId: string;
   playerName: string;
@@ -331,21 +324,28 @@ export interface AiPersonalizedDiaryRecord {
     end: string;
   };
   endReason?: ExplorationEndReason;
-  title: string;
-  weatherMood: string;
-  paragraphs: string[];
-  memorableMoments: AiDiaryMemorableMoment[];
-  closingReflection: string;
+  personalityTendency: PersonalityTendency;
+  tendencyTitle: string;
+  tendencyScore: number | null;
+  analysis: string;
+  behaviorEvidence: ExplorationBehaviorEvidence[];
+  explorationTraits: string[];
+  summary: string;
   visitedLocationNames: string[];
+  solitudeCount: number;
+  socialCount: number;
   actionCount: number;
   conversationCount: number;
   generatedAt: string;
 }
 
-export interface AiDiaryGenerateApiResponse {
-  title: string;
-  weather_mood: string;
-  paragraphs: string[];
-  memorable_moments: AiDiaryMemorableMoment[];
-  closing_reflection: string;
+export interface ExplorationPersonalityApiResponse {
+  personalityTendency: PersonalityTendency;
+  tendencyTitle: string;
+  tendencyScore: number | null;
+  analysis: string;
+  behaviorEvidence: ExplorationBehaviorEvidence[];
+  explorationTraits: string[];
+  summary: string;
 }
+

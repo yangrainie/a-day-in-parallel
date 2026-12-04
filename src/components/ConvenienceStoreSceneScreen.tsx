@@ -34,9 +34,8 @@ interface ConvenienceStoreSceneScreenProps {
   isJourneyEnded: boolean;
   settings: GameSettings;
   storyState: StationMasterStoryState;
-  hasDiaryEntry: boolean;
   onUpdateStoryState: (next: StationMasterStoryState) => void;
-  onUnlockHiddenStory: () => boolean;
+  onUnlockHiddenStory: () => void;
   onRecordObjectInteraction: (params: {
     targetId: string;
     targetName: string;
@@ -54,7 +53,6 @@ interface ConvenienceStoreSceneScreenProps {
     npcReply: string;
     emotion: NpcEmotion;
   }) => void;
-  onOpenDiary: () => void;
   onAdvanceTime: (deltaMinutes: number) => void;
   onBackToMap: () => void;
   onOpenMenu: () => void;
@@ -66,13 +64,11 @@ export function ConvenienceStoreSceneScreen({
   isJourneyEnded,
   settings,
   storyState,
-  hasDiaryEntry,
   onUpdateStoryState,
   onUnlockHiddenStory,
   onRecordObjectInteraction,
   onRecordNpcChatStart,
   onRecordNpcDialogue,
-  onOpenDiary,
   onAdvanceTime,
   onBackToMap,
   onOpenMenu,
@@ -412,7 +408,7 @@ export function ConvenienceStoreSceneScreen({
                   </span>
                 </p>
                 <p className="font-mono text-[10px] font-medium text-[#556B4E]">
-                  點擊自由對話（不消耗時間）
+                  點擊自由對話（每則訊息 +5 分鐘）
                 </p>
               </div>
             </div>
@@ -556,7 +552,7 @@ export function ConvenienceStoreSceneScreen({
               <>
                 <span className="font-bold text-[#E88F4F] mr-2">年輕店員</span>
                 <span>
-                  親切好奇的街角超商店員，熟悉附近居民與日常消息，點擊可自由聊天（不消耗時間）
+                  親切好奇的街角超商店員，熟悉附近居民與日常消息，點擊可與她自由聊天（每則訊息 +5 分鐘）
                 </span>
               </>
             ) : hoveredHotspot ? (
@@ -653,20 +649,16 @@ export function ConvenienceStoreSceneScreen({
         />
       )}
 
-      {/* Convenience Store Clerk AI Free-Form Chat Modal (Zero time consumption) */}
+      {/* Convenience Store Clerk AI Free-Form Chat Modal (+5 minutes per message) */}
       {isChatOpen && (
         <ConvenienceStoreClerkChatModal
           playerName={character.name}
           gameTime={formatGameTime(gameTimeMinutes)}
           storyState={storyState}
-          hasDiaryEntry={hasDiaryEntry}
           onUpdateStoryState={onUpdateStoryState}
           onRecordNpcDialogue={onRecordNpcDialogue}
           onUnlockHiddenStory={onUnlockHiddenStory}
-          onOpenDiary={() => {
-            setIsChatOpen(false);
-            onOpenDiary();
-          }}
+          onAdvanceTime={onAdvanceTime}
           onClose={() => setIsChatOpen(false)}
         />
       )}

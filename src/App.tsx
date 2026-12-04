@@ -23,8 +23,7 @@ import {
   derivePlayerId,
   useCharacterProfile,
 } from './hooks/useCharacterProfile';
-import { useDiary } from './hooks/useDiary';
-import { useAiDiary } from './hooks/useAiDiary';
+import { useExplorationPersonality } from './hooks/useAiDiary';
 import { useExplorationLog } from './hooks/useExplorationLog';
 import {
   END_GAME_TIME_MINUTES,
@@ -51,7 +50,6 @@ import { ParkSceneScreen } from './components/ParkSceneScreen';
 import { RecordShopSceneScreen } from './components/RecordShopSceneScreen';
 import { AiDiaryScreen } from './components/AiDiaryScreen';
 import { RetroModal } from './components/RetroModal';
-import { DiaryModal } from './components/modals/DiaryModal';
 import { ExplorationLogModal } from './components/modals/ExplorationLogModal';
 import { InGameMenuModal } from './components/modals/InGameMenuModal';
 import { SettingsModal } from './components/modals/SettingsModal';
@@ -84,7 +82,7 @@ export default function App() {
   const prologueMaxIndexRef = useRef(0);
 
   const [inGameOverlay, setInGameOverlay] = useState<
-    'none' | 'menu' | 'settings' | 'diary' | 'explorationLog' | 'journeyEnd'
+    'none' | 'menu' | 'settings' | 'explorationLog' | 'journeyEnd'
   >('none');
   const [charBackScreen, setCharBackScreen] = useState<GameScreen>(
     GameScreen.PROLOGUE
@@ -109,19 +107,13 @@ export default function App() {
   } = useGlobalGameTime(activePlayerId);
 
   const {
-    entries: diaryEntries,
-    recordStoryEntry,
-    hasRecordedStory,
-    clearAllEntries: clearAllDiaryEntries,
-  } = useDiary();
-  const {
-    playerDiaries: aiDiaries,
-    diariesByJourneyId: aiDiariesByJourneyId,
-    generatingJourneyId,
-    errorByJourneyId: aiDiaryErrorsByJourneyId,
-    generateDiaryForJourney,
-    clearAllDiaries,
-  } = useAiDiary(activePlayerId);
+    playerAnalyses,
+    analysesByJourneyId,
+    analyzingJourneyId,
+    errorByJourneyId: analysisErrorsByJourneyId,
+    analyzeJourney,
+    clearAllAnalyses,
+  } = useExplorationPersonality(activePlayerId);
   const {
     explorationLog,
     playerJourneys,
@@ -448,12 +440,11 @@ export default function App() {
     startNewJourney,
   ]);
 
-  // Permanently clears all exploration records, journey history, and AI diaries
+  // Permanently clears all exploration records, journey history, and AI exploration analyses
   // while preserving character profile, appearance, and game preference settings.
   const handleClearAllRecords = useCallback(() => {
     clearAllExplorationRecords();
-    clearAllDiaries();
-    clearAllDiaryEntries();
+    clearAllAnalyses();
     resetStationMasterStory();
     resetCafeOwnerStory();
     resetKonbiniClerkStory();
@@ -464,8 +455,7 @@ export default function App() {
     setPrologueResumeIndex(0);
     setSelectedAiDiaryJourneyId('');
   }, [
-    clearAllDiaries,
-    clearAllDiaryEntries,
+    clearAllAnalyses,
     clearAllExplorationRecords,
     clearAllGameTimes,
     resetCafeOwnerStory,
@@ -547,16 +537,7 @@ export default function App() {
       npcId: 'station-master',
       npcName: '車站管理員',
     });
-    return recordStoryEntry({
-      storyId: STATION_MASTER_STORY_ID,
-      npcName: 'Station Master（車站管理員）',
-      locationName: 'Train Station · 小鎮電車站',
-      gameTime: formattedTime,
-      title: '留守月台的旅人',
-      narrative:
-        '午後的月台邊，車站管理員終於輕聲說起那段深藏二十多年的往事。年輕時他也曾存下旅費、買好一張長途鐵道地圖，夢想沿著北國與海岸線一路遠行。\n\n然而那年夏天，帶領他入行的老站長忽然病倒，這條地方支線也同時面臨減班與裁撤危機。看著清晨趕車上學的孩子與返鄉的鎮民，他把那張地圖折好收進抽屜，選擇留下來守住這座月台。如今他偶爾仍會想起遠方的風景，卻笑著說，每天目送旅人出發、再迎接人們歸來，早已成了屬於自己的另一場旅行。',
-    });
-  }, [gameTimeMinutes, recordSpecialEvent, recordStoryEntry]);
+  }, [gameTimeMinutes, recordSpecialEvent]);
 
   const handleRecordCafeObject = useCallback(
     (params: {
@@ -630,16 +611,7 @@ export default function App() {
       npcId: 'cafe-owner',
       npcName: '咖啡廳老闆',
     });
-    return recordStoryEntry({
-      storyId: CAFE_OWNER_STORY_ID,
-      npcName: 'Cafe Owner（咖啡廳老闆）',
-      locationName: 'Café · 復古咖啡廳',
-      gameTime: formattedTime,
-      title: '窗邊的橘色吊燈與素描本',
-      narrative:
-        '暖橘吊燈映著玻璃虹吸壺微晃的水光，咖啡廳老闆終於聊起這間店最珍藏的回憶。十多年前父母身體漸弱、原打算收掉這間老喫茶店時，曾在外地學過烘焙與沖煮的他一時難以抉擇。\n\n直到一位總愛坐在窗邊寫生、準備赴外地念書的常客，在臨別前留下一本畫滿店內角落的素描本，輕聲說著「只要這盞橘色吊燈還亮著，回到小鎮就還有能坐下來喘口氣的地方」。那句話讓他決定留下接手老店，至今仍將窗邊圓木凳與暖橘吊燈維持原樣，靜靜迎接每一位旅人與鎮民。',
-    });
-  }, [gameTimeMinutes, recordSpecialEvent, recordStoryEntry]);
+  }, [gameTimeMinutes, recordSpecialEvent]);
 
   const handleRecordKonbiniObject = useCallback(
     (params: {
@@ -713,16 +685,7 @@ export default function App() {
       npcId: 'convenience-store-clerk',
       npcName: '年輕店員',
     });
-    return recordStoryEntry({
-      storyId: KONBINI_CLERK_STORY_ID,
-      npcName: 'Store Clerk（年輕店員）',
-      locationName: 'Convenience Store · 日式便利商店',
-      gameTime: formattedTime,
-      title: '收銀台抽屜裡的未寄出履歷',
-      narrative:
-        '冷氣微涼的街角便利商店裡，平時總是笑臉迎人的年輕店員終於說起藏在心底的迷惘。高中同學紛紛搭電車前往東京與大城市後，他的收銀台抽屜裡其實也壓著一張寫到一半、遲遲沒寄出的求職履歷。\n\n直到前幾天幫一位常來買鮭魚飯糰的獨居老奶奶提飲料回家，聽見對方笑著說「有你在這間店真讓人安心」，他才慢慢釋懷。原來迷惘並不是原地踏步——無論將來決定啟程還是留下，把眼前在小鎮與人們相遇的每一天好好過完，本身就閃閃發亮。',
-    });
-  }, [gameTimeMinutes, recordSpecialEvent, recordStoryEntry]);
+  }, [gameTimeMinutes, recordSpecialEvent]);
 
   const handleRecordParkObject = useCallback(
     (params: {
@@ -796,16 +759,7 @@ export default function App() {
       npcId: 'park-resident',
       npcName: '午後散步的居民',
     });
-    return recordStoryEntry({
-      storyId: PARK_RESIDENT_STORY_ID,
-      npcName: 'Park Resident（午後散步的居民）',
-      locationName: 'Park · 小鎮公園',
-      gameTime: formattedTime,
-      title: '樹蔭長椅上的夏末約定',
-      narrative:
-        '斑駁樹影在公園細砂地上緩緩搖晃，午後散步的居民終於輕聲說起每天來此散步的真正理由。十多年前，從小一起長大的摯友因工作調往遠方海港城市，在北口搭上地方電車離開前，兩人曾並肩坐在大樹下的木長椅上約好：「無論隔了多少年，只要哪一年八月底回到小鎮，就在午後兩點後的噴水池旁見面。」\n\n這些年老友尚未歸來，但他卻笑著說自己並不覺得孤單——每天來公園吹風、看水池波光與經過的人們，這份溫柔的等待早已成為他與昔日摯友之間最安穩的牽絆。',
-    });
-  }, [gameTimeMinutes, recordSpecialEvent, recordStoryEntry]);
+  }, [gameTimeMinutes, recordSpecialEvent]);
 
   const handleRecordRecordShopObject = useCallback(
     (params: {
@@ -902,16 +856,7 @@ export default function App() {
       npcId: 'record-shop-owner',
       npcName: '唱片行老闆',
     });
-    return recordStoryEntry({
-      storyId: RECORD_SHOP_OWNER_STORY_ID,
-      npcName: 'Record Shop Owner（唱片行老闆）',
-      locationName: 'Record Shop · 黑膠唱片行',
-      gameTime: formattedTime,
-      title: '不出售的夏末黑膠',
-      narrative:
-        '午後陽光斜灑在滿架黑膠與木質唱盤上，平時安靜內斂的森田老闆終於輕聲說起那張不標價的象牙白唱片《海岸線的夏末》。1984 年夏天，與他一起玩音樂的摯友決定遠赴海外學習音樂製作，臨行前兩人自費壓製了極少數幾張試壓盤留念，連 B 面第三首細微的雜音都原封不動收了進去。\n\n兩人約好無論身在何處都別放開音樂。這些年他們雖只偶爾靠明信片問候彼此，但留在家鄉開了這間小唱片行的他笑著說，每次看見那張舊封套，或看見有客人戴上耳機靜靜聽完一首歌，就覺得當年的夏末旋律從未中斷。',
-    });
-  }, [gameTimeMinutes, recordSpecialEvent, recordStoryEntry]);
+  }, [gameTimeMinutes, recordSpecialEvent]);
 
   const renderInGameOverlays = (currentActiveScreen: GameScreen) => (
     <>
@@ -924,12 +869,10 @@ export default function App() {
               : 'Town Square · 小鎮街道'
           }
           gameTimeMinutes={gameTimeMinutes}
-          diaryCount={diaryEntries.length}
-          aiDiaryCount={aiDiaries.length}
+          aiDiaryCount={playerAnalyses.length}
           explorationCount={explorationLog.actions.length}
           journeyStatus={explorationLog.status}
           onClose={() => setInGameOverlay('none')}
-          onOpenDiary={() => setInGameOverlay('diary')}
           onOpenAiDiary={() => handleOpenAiDiaryScreen(currentActiveScreen)}
           onOpenExplorationLog={() => setInGameOverlay('explorationLog')}
           onOpenSettings={() => setInGameOverlay('settings')}
@@ -953,12 +896,6 @@ export default function App() {
           onReset={resetSettings}
           onClearAllRecords={handleClearAllRecords}
           onClose={() => setInGameOverlay('menu')}
-        />
-      )}
-      {inGameOverlay === 'diary' && (
-        <DiaryModal
-          entries={diaryEntries}
-          onClose={() => setInGameOverlay('none')}
         />
       )}
       {inGameOverlay === 'explorationLog' && (
@@ -1007,9 +944,9 @@ export default function App() {
               </div>
               <div className="border-2 border-[#3B2B22] bg-[#FBF7EE] p-3">
                 <p className="font-mono text-lg font-bold text-[#3B2B22] tabular-nums">
-                  {diaryEntries.length}
+                  {explorationLog.npcDialogues.length}
                 </p>
-                <p className="text-[11px] text-[#6B4E3D] mt-0.5">收錄故事</p>
+                <p className="text-[11px] text-[#6B4E3D] mt-0.5">NPC 對話輪數</p>
               </div>
             </div>
 
@@ -1023,7 +960,7 @@ export default function App() {
                 className="inline-flex min-h-[42px] items-center justify-center gap-1.5 border-2 border-[#3B2B22] bg-[#D97838] px-4 py-2 text-xs font-bold text-[#FBF7EE] shadow-[0_2px_0_0_#3B2B22] transition-colors hover:bg-[#E88F4F] cursor-pointer"
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                <span>前往 AI 生活日記</span>
+                <span>前往探索傾向分析</span>
               </button>
               <button
                 type="button"
@@ -1075,19 +1012,18 @@ export default function App() {
           selectedJourneyId={
             selectedAiDiaryJourneyId || explorationLog.journeyId
           }
-          diariesByJourneyId={aiDiariesByJourneyId}
-          generatingJourneyId={generatingJourneyId}
-          errorByJourneyId={aiDiaryErrorsByJourneyId}
+          analysesByJourneyId={analysesByJourneyId}
+          analyzingJourneyId={analyzingJourneyId}
+          errorByJourneyId={analysisErrorsByJourneyId}
           canReturnToGameplay={aiDiaryReturnScreen !== null}
           onSelectJourneyId={setSelectedAiDiaryJourneyId}
-          onGenerateDiary={(journey) => {
-            void generateDiaryForJourney({
+          onAnalyzeJourney={(journey) => {
+            void analyzeJourney({
               character: activeCharacter,
               journey,
             });
           }}
           onOpenExplorationLog={() => setInGameOverlay('explorationLog')}
-          onOpenTravelerDiary={() => setInGameOverlay('diary')}
           onReturnToGameplay={() => {
             if (aiDiaryReturnScreen) {
               setCurrentScreen(aiDiaryReturnScreen);
@@ -1172,13 +1108,11 @@ export default function App() {
             isJourneyEnded={isJourneyEnded}
             settings={settings}
             storyState={stationMasterStory}
-            hasDiaryEntry={hasRecordedStory(STATION_MASTER_STORY_ID)}
             onUpdateStoryState={updateStationMasterStory}
             onUnlockHiddenStory={handleUnlockStationMasterStory}
             onRecordObjectInteraction={handleRecordStationObject}
             onRecordNpcChatStart={handleRecordStationNpcChatStart}
             onRecordNpcDialogue={handleRecordStationNpcDialogue}
-            onOpenDiary={() => setInGameOverlay('diary')}
             onAdvanceTime={handleAdvanceTime}
             onBackToMap={handleLeaveLocationScene}
             onOpenMenu={() => setInGameOverlay('menu')}
@@ -1197,13 +1131,11 @@ export default function App() {
             isJourneyEnded={isJourneyEnded}
             settings={settings}
             storyState={cafeOwnerStory}
-            hasDiaryEntry={hasRecordedStory(CAFE_OWNER_STORY_ID)}
             onUpdateStoryState={updateCafeOwnerStory}
             onUnlockHiddenStory={handleUnlockCafeOwnerStory}
             onRecordObjectInteraction={handleRecordCafeObject}
             onRecordNpcChatStart={handleRecordCafeNpcChatStart}
             onRecordNpcDialogue={handleRecordCafeNpcDialogue}
-            onOpenDiary={() => setInGameOverlay('diary')}
             onAdvanceTime={handleAdvanceTime}
             onBackToMap={handleLeaveLocationScene}
             onOpenMenu={() => setInGameOverlay('menu')}
@@ -1222,13 +1154,11 @@ export default function App() {
             isJourneyEnded={isJourneyEnded}
             settings={settings}
             storyState={konbiniClerkStory}
-            hasDiaryEntry={hasRecordedStory(KONBINI_CLERK_STORY_ID)}
             onUpdateStoryState={updateKonbiniClerkStory}
             onUnlockHiddenStory={handleUnlockKonbiniClerkStory}
             onRecordObjectInteraction={handleRecordKonbiniObject}
             onRecordNpcChatStart={handleRecordKonbiniNpcChatStart}
             onRecordNpcDialogue={handleRecordKonbiniNpcDialogue}
-            onOpenDiary={() => setInGameOverlay('diary')}
             onAdvanceTime={handleAdvanceTime}
             onBackToMap={handleLeaveLocationScene}
             onOpenMenu={() => setInGameOverlay('menu')}
@@ -1247,13 +1177,11 @@ export default function App() {
             isJourneyEnded={isJourneyEnded}
             settings={settings}
             storyState={parkResidentStory}
-            hasDiaryEntry={hasRecordedStory(PARK_RESIDENT_STORY_ID)}
             onUpdateStoryState={updateParkResidentStory}
             onUnlockHiddenStory={handleUnlockParkResidentStory}
             onRecordObjectInteraction={handleRecordParkObject}
             onRecordNpcChatStart={handleRecordParkNpcChatStart}
             onRecordNpcDialogue={handleRecordParkNpcDialogue}
-            onOpenDiary={() => setInGameOverlay('diary')}
             onAdvanceTime={handleAdvanceTime}
             onBackToMap={handleLeaveLocationScene}
             onOpenMenu={() => setInGameOverlay('menu')}
@@ -1272,14 +1200,12 @@ export default function App() {
             isJourneyEnded={isJourneyEnded}
             settings={settings}
             storyState={recordShopOwnerStory}
-            hasDiaryEntry={hasRecordedStory(RECORD_SHOP_OWNER_STORY_ID)}
             onUpdateStoryState={updateRecordShopOwnerStory}
             onUnlockHiddenStory={handleUnlockRecordShopOwnerStory}
             onRecordObjectInteraction={handleRecordRecordShopObject}
             onRecordStoryClue={handleRecordRecordShopClue}
             onRecordNpcChatStart={handleRecordRecordShopNpcChatStart}
             onRecordNpcDialogue={handleRecordRecordShopNpcDialogue}
-            onOpenDiary={() => setInGameOverlay('diary')}
             onAdvanceTime={handleAdvanceTime}
             onBackToMap={handleLeaveLocationScene}
             onOpenMenu={() => setInGameOverlay('menu')}

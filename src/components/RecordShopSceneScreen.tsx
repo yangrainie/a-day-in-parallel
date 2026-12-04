@@ -34,9 +34,8 @@ interface RecordShopSceneScreenProps {
   isJourneyEnded: boolean;
   settings: GameSettings;
   storyState: StationMasterStoryState;
-  hasDiaryEntry: boolean;
   onUpdateStoryState: (next: StationMasterStoryState) => void;
-  onUnlockHiddenStory: () => boolean;
+  onUnlockHiddenStory: () => void;
   onRecordObjectInteraction: (params: {
     targetId: string;
     targetName: string;
@@ -60,7 +59,6 @@ interface RecordShopSceneScreenProps {
     npcReply: string;
     emotion: NpcEmotion;
   }) => void;
-  onOpenDiary: () => void;
   onAdvanceTime: (deltaMinutes: number) => void;
   onBackToMap: () => void;
   onOpenMenu: () => void;
@@ -72,14 +70,12 @@ export function RecordShopSceneScreen({
   isJourneyEnded,
   settings,
   storyState,
-  hasDiaryEntry,
   onUpdateStoryState,
   onUnlockHiddenStory,
   onRecordObjectInteraction,
   onRecordStoryClue,
   onRecordNpcChatStart,
   onRecordNpcDialogue,
-  onOpenDiary,
   onAdvanceTime,
   onBackToMap,
   onOpenMenu,
@@ -438,7 +434,7 @@ export function RecordShopSceneScreen({
                   </span>
                 </p>
                 <p className="font-mono text-[10px] font-medium text-[#556B4E]">
-                  點擊自由對話（不消耗時間）
+                  點擊自由對話（每則訊息 +5 分鐘）
                 </p>
               </div>
             </div>
@@ -580,7 +576,7 @@ export function RecordShopSceneScreen({
                   唱片行老闆
                 </span>
                 <span>
-                  安靜溫和、熱愛黑膠唱片的店主，聊到音樂就會露出笑意，點擊可自由對話（不消耗時間）
+                  安靜溫和、熱愛黑膠唱片的店主，聊到音樂就會露出笑意，點擊可自由對話（每則訊息 +5 分鐘）
                 </span>
               </>
             ) : hoveredHotspot ? (
@@ -678,20 +674,16 @@ export function RecordShopSceneScreen({
         />
       )}
 
-      {/* Record Shop Owner AI Free-Form Chat Modal (Zero time consumption) */}
+      {/* Record Shop Owner AI Free-Form Chat Modal (+5 minutes per message) */}
       {isChatOpen && (
         <RecordShopOwnerChatModal
           playerName={character.name}
           gameTime={formatGameTime(gameTimeMinutes)}
           storyState={storyState}
-          hasDiaryEntry={hasDiaryEntry}
           onUpdateStoryState={onUpdateStoryState}
           onRecordNpcDialogue={onRecordNpcDialogue}
           onUnlockHiddenStory={onUnlockHiddenStory}
-          onOpenDiary={() => {
-            setIsChatOpen(false);
-            onOpenDiary();
-          }}
+          onAdvanceTime={onAdvanceTime}
           onClose={() => setIsChatOpen(false)}
         />
       )}
